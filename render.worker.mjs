@@ -1,8 +1,8 @@
 // 出片（背景工作）：一格一格畫 → 壓成 MP4，長度和音樂一樣
-import { Sources } from './media.mjs?v=1.2';
-import { loadFonts } from './text.mjs?v=1.2';
-import { Stage, Scene } from './stage.mjs?v=1.2';
-import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=1.2';
+import { Sources } from './media.mjs?v=1.3';
+import { loadFonts } from './text.mjs?v=1.3';
+import { Stage, Scene } from './stage.mjs?v=1.3';
+import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=1.3';
 const SR = 44100;
 
 self.onmessage = async ({ data: o }) => {
@@ -26,14 +26,12 @@ self.onmessage = async ({ data: o }) => {
         const smp = new AudioSample({ data: d, format: 'f32-planar', numberOfChannels: 2, sampleRate: SR, timestamp: ap / SR }); await as.add(smp); smp.close(); ap += len;
       }
     };
-    let cover = null; const cf = Math.min(n - 1, Math.round(Math.min(dur * .3, 4) * FPS));
     for (let f = 0; f < n; f++) {
       const t = f / FPS; if (f % FPS === 0) await pushAudio((t + 1) * SR); if (f % 6 === 0) self.postMessage({ p: f / n });
       const c = await sc.load(t); if (lost) throw new Error('顯示卡中斷了，請關掉其他吃顯示卡的程式，再按一次');
       sc.draw(t, c); await vs.add(t, Math.min(1 / FPS, Math.max(.001, dur - t)));
-      if (f === cf) cover = await cv.convertToBlob({ type: 'image/jpeg', quality: .9 });
     }
     await pushAudio(sn); vs.close(); as.close(); self.postMessage({ p: 1 }); await out.finalize();
-    const buf = out.target.buffer; await src.dispose(); self.postMessage({ done: buf, cover, acodec }, [buf]);
+    const buf = out.target.buffer; await src.dispose(); self.postMessage({ done: buf, acodec }, [buf]);
   } catch (e) { try { await out?.cancel?.(); } catch { } try { await src?.dispose(); } catch { } self.postMessage({ error: e.message || String(e) }); }
 };

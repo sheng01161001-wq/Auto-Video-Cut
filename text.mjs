@@ -1,5 +1,5 @@
 // 歌詞樣式、片頭片尾字：畫在透明圖層上
-import { fontOf, css, loadKtvFonts } from './fonts.mjs?v=1.2';
+import { fontOf, css, loadKtvFonts } from './fonts.mjs?v=1.3';
 
 export const LYR = [
   ['off', '不放歌詞'], ['sub', '淡入字幕'], ['ktv', '逐字變色'], ['two', '兩行輪唱'], ['pop', '逐字彈跳'], ['type', '打字機'], ['big', '大字卡點'], ['roll', '滾動三行'], ['neon', '霓虹發光'], ['box', '色塊字幕'], ['outline', '空心描邊'], ['soft', '柔光飄入'], ['wave', '波浪起伏'], ['glitch', '故障抖動'], ['vert', '直排詩句'],

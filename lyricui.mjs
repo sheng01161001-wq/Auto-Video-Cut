@@ -1,7 +1,7 @@
 // 歌詞與字型的畫面：貼歌詞、聽歌對時間、逐句修改、歌詞樣式、字型挑選
-import * as LY from './lyrics.mjs?v=1.2';
-import { LYR, drawLyrics, loadFonts } from './text.mjs?v=1.2';
-import { GROUPS, allFonts, fontOf, addMine, delMine, loadMine } from './fonts.mjs?v=1.2';
+import * as LY from './lyrics.mjs?v=1.3';
+import { LYR, drawLyrics, loadFonts } from './text.mjs?v=1.3';
+import { GROUPS, allFonts, fontOf, addMine, delMine, loadMine } from './fonts.mjs?v=1.3';
 
 export function setupLyrics({ $, el, mmss, S, O, mem, LV, MOBILE, onChange, seek, mono16 }) {
   const Y = S.ly = { cues: [], from: '', used: '' }; let target = 'lFont', group = 'all', tok = 0;

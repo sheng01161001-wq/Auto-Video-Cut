@@ -1,6 +1,6 @@
 // 排剪輯：依節拍和能量決定在哪裡切、放哪個素材、怎麼轉場
-import { styleOf } from './styles.mjs?v=1.2';
-import { energyAt } from './beat.mjs?v=1.2';
+import { styleOf } from './styles.mjs?v=1.3';
+import { energyAt } from './beat.mjs?v=1.3';
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const pickW = (r, list) => { let s = list.reduce((a, x) => a + x[1], 0) * r(); for (const x of list) if ((s -= x[1]) < 0) return x[0]; return list[list.length - 1][0]; };
@@ -75,7 +75,7 @@ function makeLayer(it, len, n, st, opt, used, r) {
   return L;
 }
 
-export function makePlan(A, items, opt) {
+function repeatPlan(A, items, opt) {
   const st = styleOf(opt.style), r = rng(opt.seed || 1), ar = opt.W / opt.H;
   const ok = items.filter(x => x.ready && !x.bad); if (!ok.length) return null;
   let pool = ok.filter(x => x.must || !opt.autoPick || !x.weak); if (!pool.length) pool = ok.slice();
@@ -152,12 +152,79 @@ export function makePlan(A, items, opt) {
     c.layers = [makeLayer(it, c.t1 - c.t0, 0, st, opt, used, r)];
   }
   const usedIds = new Set(shots.flatMap(s => s.layers.map(l => l.id)));
-  return { shots, unused: ok.filter(x => !usedIds.has(x.id)).map(x => x.id), natural, passes: pass, dur: A.dur };
+  return { shots, unused: ok.filter(x => !usedIds.has(x.id)).map(x => x.id), natural, passes: pass, dur: A.dur, blocks: shots.map((s, i) => ({ t0: s.t0, t1: s.t1, ids: s.layers.map(l => l.id), shot: i })) };
 }
-/** 換掉某一格的素材 */
-export function replaceLayer(L, it, opt) {
-  const st = styleOf(opt.style), N = makeLayer(it, L.len, 0, { ...st, ramp: 0 }, opt, new Map(), Math.random);
-  if (L.cell) { N.cell = L.cell; N.delay = L.delay; N.side = L.side; N.fit = 'cover'; }
-  if (L.frame && (it.type === 'photo' || L.frame === 3)) { N.frame = L.frame; N.rot = L.rot; }
-  return N;
+/** 把總長 D 分給每一塊：照比重分，每塊有最短、最長限制 */
+function share(D, w, mn, mx) {
+  const n = w.length, len = k => w.map((x, i) => clamp(x * k, mn[i], mx[i])), sum = a => a.reduce((x, y) => x + y, 0);
+  let lo = 0, hi = 1; while (sum(len(hi)) < D && hi < 1e6) hi *= 2; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (sum(len(m)) < D) lo = m; else hi = m; }
+  const r = len(hi), d = D - sum(r); return r.map(x => x + d / n);
+}
+/** 邊界對到拍子上 */
+function snap(A, lens, D) {
+  const g = []; A.beats.forEach((b, i) => { g.push([b.t, b.p === 0 ? .14 : b.p === 2 ? .06 : 0]); const n = A.beats[i + 1]; if (n && n.t - b.t > .55) g.push([(b.t + n.t) / 2, -.08]); }); for (const d of A.drops) g.push([d, .3]);
+  const out = []; let want = 0, prev = 0; const tail = lens.map((_, i) => (lens.length - 1 - i) * MIN);
+  for (let i = 0; i < lens.length - 1; i++) {
+    want += lens[i]; const tol = Math.min(.9, .48 * Math.min(lens[i], lens[i + 1])); let best = clamp(want, prev + MIN, D - tail[i]), bv = 1e9;
+    for (const [t, bonus] of g) { if (t < prev + Math.max(MIN, lens[i] * .68) || t > Math.min(D - tail[i], want + lens[i + 1] * .32) || Math.abs(t - want) > tol) continue; const v = Math.abs(t - want) - bonus * Math.min(1, tol); if (v < bv) { bv = v; best = t; } }
+    out.push(best); prev = best;
+  }
+  return out;
+}
+/** 太長的一塊照拍子切開（同一個素材往下走，不重播） */
+function splitBlock(A, t0, t1, target) {
+  if (t1 - t0 < target * 1.6) return [[t0, t1]]; const cuts = [t0];
+  for (const b of A.beats) { const last = cuts[cuts.length - 1]; if (b.t <= t0 + .2 || b.t >= t1 - Math.min(.8, target * .6)) continue; const d = b.t - last; if (d >= target * (b.p === 0 || A.drops.some(x => Math.abs(x - b.t) < .06) ? .75 : 1)) cuts.push(b.t); }
+  return cuts.map((c, i) => [c, cuts[i + 1] ?? t1]);
+}
+function sorted(ok, opt, r) {
+  let pool = ok.filter(x => x.must || !opt.autoPick || !x.weak); if (!pool.length) pool = ok.slice(); const ord = opt.order || 'auto';
+  if (ord === 'time' || (ord === 'auto' && (opt.seed || 1) === 1)) pool.sort((a, b) => a.date - b.date || a.idx - b.idx); else pool.sort((a, b) => a.idx - b.idx);
+  return ord === 'mix' || (ord === 'auto' && (opt.seed || 1) !== 1) ? shuffle(pool, r) : pool;
+}
+/** 主程式：每個素材只出現一次，全部的秒數分配到整首音樂 */
+export function makePlan(A, items, opt) {
+  if (opt.repeat && !opt.blocks) return repeatPlan(A, items, { ...opt, order: opt.order === 'auto' || !opt.order ? ((opt.seed || 1) === 1 ? 'time' : 'mix') : opt.order });
+  const st = styleOf(opt.style), r = rng(opt.seed || 1), ar = opt.W / opt.H, D = A.dur, ok = items.filter(x => x.ready && !x.bad); if (!ok.length) return null;
+  const by = new Map(ok.map(x => [x.id, x])), PH = { slow: 3.2, fast: 1.5 }[opt.pace] || 2.3; let blocks = [], edges;
+  if (opt.blocks) { // 使用者自己排過的
+    for (const b of opt.blocks) { const its = b.ids.map(i => by.get(i)).filter(Boolean); if (!its.length) continue; if (its.length > 1 && !its.every(x => gridable(x, ar))) its.forEach(x => blocks.push({ its: [x], len: b.len / its.length })); else blocks.push({ its, len: b.len }); }
+    if (!blocks.length) return makePlan(A, items, { ...opt, blocks: null });
+    const cap = Math.max(1, Math.floor(D / MIN)); blocks = blocks.slice(0, cap); const lens = share(D, blocks.map(b => b.len), blocks.map(() => Math.min(MIN, D / blocks.length)), blocks.map(() => Infinity)); let t = 0; edges = lens.slice(0, -1).map(l => t += l);
+  } else {
+    let list = sorted(ok, opt, r); const minL = Math.max(MIN, Math.min(.5, A.per * .95)), cap = Math.max(1, Math.floor(D / minL));
+    if (list.length > cap) { const n = list.filter(x => gridable(x, ar)).length, room = opt.grid === false ? cap : cap + Math.min(Math.floor(n * .5), cap); if (list.length > room) { const keep = new Set(list.slice().sort((a, b) => (b.must ? 99 : 0) + (b.score || 0) - (a.must ? 99 : 0) - (a.score || 0)).slice(0, room)); list = list.filter(x => keep.has(x)); } }
+    const crowd = D / list.length < Math.max(.9, A.per * 1.6);
+    for (let i = 0; i < list.length;) { const n = ar > 1.2 ? 3 : r() < .4 ? 3 : 2, part = list.slice(i, i + n), g = opt.grid !== false && blocks.length && part.length === n && part.every(x => gridable(x, ar)) && (crowd || r() < st.grid) && D / list.length * n > .7 ? n : 1; blocks.push({ its: list.slice(i, i + g) }); i += g; }
+    while (blocks.length > cap) { let k = -1; blocks.forEach((b, i) => { if (!b.its.some(x => x.must) && (k < 0 || (b.its[0].score || 0) < (blocks[k].its[0].score || 0))) k = i; }); blocks.splice(k < 0 ? blocks.length - 1 : k, 1); }
+    const vid = b => b.its[0].type === 'video', jit = (opt.seed || 1) === 1 ? () => 1 : () => .75 + .5 * r(), w = blocks.map(b => (vid(b) ? Math.max(.6, b.its[0].dur) : PH * (b.its.length > 1 ? 1.35 : 1)) * jit()), lim = Math.min(Math.max(minL, Math.min(1, D / blocks.length * .55)), D / blocks.length), mn = blocks.map(b => Math.min(D / blocks.length, vid(b) ? Math.min(lim * 1.4, b.its[0].dur * 2) : lim)), sum = a => a.reduce((x, y) => x + y, 0);
+    let mx = blocks.map(b => vid(b) ? b.its[0].dur : PH * 2.6); if (sum(mx) < D) mx = blocks.map(b => vid(b) ? b.its[0].dur / .5 : PH * 4); if (sum(mx) < D) mx = blocks.map(b => vid(b) ? b.its[0].dur / .5 : Infinity); if (sum(mx) < D) mx = blocks.map(() => Infinity);
+    edges = snap(A, share(D, w, mn, mx.map((m, i) => Math.max(m, mn[i]))), D);
+  }
+  const shots = [], out = [], soft = st.pace > 1.5; let lastKind = '', shortV = 0;
+  blocks.forEach((b, bi) => {
+    const t0 = bi ? edges[bi - 1] : 0, t1 = bi < blocks.length - 1 ? edges[bi] : D, len = t1 - t0, it = b.its[0], isV = it.type === 'video', from = shots.length;
+    const target = clamp(({ slow: 1.6, fast: .62 }[opt.pace] || 1) * st.pace * 2, 1.1, 5), many = b.its.length === 1 && (isV ? it.dur > len * 1.05 && (!soft || len > 8) : len > 6);
+    const parts = many ? splitBlock(A, t0, t1, isV ? target : Math.max(target, 3.5)) : [[t0, t1]];
+    parts.forEach(([a, z], k) => {
+      const pl = z - a, drop = a > 0 && A.drops.some(d => Math.abs(d - a) < .08), layers = b.its.map(x => makeLayer(x, pl, k, { ...st, ramp: 0 }, opt, new Map(), r)), L = layers[0];
+      if (isV) {
+        L.speed = 1; L.hold = 0; L.ramp = false; const ws = it.dur * (a - t0) / len, we = it.dur * (z - t0) / len, room = we - ws; // 這一小段在影片裡能用的範圍（照順序、不重疊）
+        if (it.dur >= len) { const ramp = pl > .7 && r() < st.ramp && room > pl * 1.2, need = srcLen(pl, ramp); L.ramp = ramp && need <= room; const nd = L.ramp ? need : pl; L.in = ws + takeSegment({ ...it, dur: Math.max(nd, room), samples: (it.samples || []).map(s => ({ t: s.t - ws, s: s.s })), scenes: (it.scenes || []).map(c => c - ws) }, nd, new Map(), r); }
+        else { L.speed = clamp(it.dur / (len + .05), .4, 1); L.in = ws * 1; if (it.dur / len < .4) { L.hold = 1; shortV++; } L.z = [1, 1.02 + Math.min(.12, len * .012)]; }
+        if (parts.length > 1 && k % 2) L.z = [1.1, 1.1 + (L.z[1] - 1)];
+      } else if (parts.length > 1) { const zz = [1.02, 1.28, 1.12][k % 3]; L.z = k % 2 ? [zz + .08, zz] : [zz, zz + .08]; L.pan = [(r() - .5) * 1.4, (r() - .5) * 1.4]; }
+      if (layers.length > 1) layers.forEach((y, c) => { y.fit = 'cover'; y.cell = ar < 1 ? [0, c / layers.length, 1, 1 / layers.length] : [c / layers.length, 0, 1 / layers.length, 1]; y.delay = bi ? Math.min(.16, pl * .16) * c : 0; y.side = c % 2 ? 1 : -1; });
+      else if (st.frame && (st.frame === 3 || (!isV && (st.frame === 2 || bi % 3 !== 2)))) { L.frame = st.frame; L.rot = (r() - .5) * .12; }
+      let tr = { type: 'cut', d: 0, dir: [1, 0], rnd: 0 };
+      if (shots.length && k === 0) {
+        const pv = shots[shots.length - 1], pLen = pv.t1 - pv.t0, e = energyAt(A, a + .2); let ty = drop ? st.drop[Math.floor(r() * st.drop.length)] : pickW(r, st.trans); if (!drop && ty !== 'cut' && ty === lastKind) ty = pickW(r, st.trans);
+        if (opt.trans === 'cut') ty = 'cut'; if (Math.min(pl, pLen) < .34 && !['flash', 'glitch'].includes(ty)) ty = 'cut';
+        const d = ty === 'cut' ? 0 : Math.min(st.td * (drop ? 1.25 : 1) * (e > .75 ? .85 : 1.1), Math.min(pl, pLen) * .6), s = r() < .5 ? 1 : -1; tr = { type: ty, d, dir: r() < (ar < 1 ? .5 : .75) ? [s, 0] : [0, s], rnd: r() }; lastKind = ty;
+      }
+      shots.push({ t0: a, t1: z, layers, tr, drop });
+    });
+    out.push({ t0, t1, ids: b.its.map(x => x.id), shot: from });
+  });
+  const used = new Set(out.flatMap(b => b.ids)); return { shots, blocks: out, unused: ok.filter(x => !used.has(x.id)).map(x => x.id), natural: shots.length, passes: 1, dur: D, shortV, longest: Math.max(...out.map(b => b.t1 - b.t0)) };
 }

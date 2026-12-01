@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>自動剪片</title><meta name="description" content="丟音樂、照片、影片，自動照節拍剪成一支短影片">
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0d0f12">
-<link rel="stylesheet" href="style.css?v=1.2"></head><body>
+<link rel="stylesheet" href="style.css?v=1.3"></head><body>
 <header><img src="icon-192.png" alt=""><div><h1>自動剪片</h1><p>丟音樂＋照片影片，自動照節拍剪好，長度跟音樂一樣</p></div><button id="bHelp" class="ghost">怎麼用</button></header>
 <div id="warn" hidden></div>
 <main>
@@ -30,7 +30,7 @@
 <div class="right"><section id="sPrev"><h2><i>6</i>預覽與輸出<span id="pState" class="tag"></span></h2>
  <div id="stageBox"><canvas id="cv" width="360" height="640"></canvas><div id="need"></div><button id="bBig" aria-label="播放" hidden>▶</button></div>
  <div class="row play"><button id="bPlay" disabled>▶ 播放</button><input id="seek" type="range" min="0" max="1" step="0.001" value="0" aria-label="播放位置" disabled><span id="tm">0:00</span></div>
- <div class="row two"><button id="bDice" disabled>🎲 換一種剪法</button><button id="bUndo" class="ghost" disabled>↩ 上一版</button></div>
+ <div class="row two"><button id="bDice" disabled>🔄 自動重新分配</button><button id="bUndo" class="ghost" disabled>↩ 復原</button></div>
  <div id="tlWrap" hidden><div id="tl"></div><div id="shotBar" hidden></div></div>
  <button id="bOut" class="cta" disabled>輸出影片</button><p class="dim" id="pInfo"></p>
  <div id="out" hidden></div></section></div>
@@ -38,5 +38,5 @@
 <footer><span id="ver"></span>　照片、影片、音樂都只在你的裝置上處理，不會上傳。</footer>
 <button id="bGo" class="on" hidden>▶ 剪好了，看預覽</button>
 <div id="live" hidden><span id="lvDot"></span><div><b id="lvT"></b><small id="lvS"></small><div class="bar"><u id="lvB"></u></div></div><button id="lvX">停止</button></div>
-<div id="help" hidden><div><h2>怎麼用</h2><ol><li><b>放音樂</b>：做出來的影片會跟音樂一樣長。只想要一段，就按「最熱 30 秒」之類的按鈕，或在波形上拖拉。</li><li><b>放照片、影片</b>：可以一次選很多個。太暗、太糊、重複的會自動略過（想用就點縮圖按「一定要用」）。長影片會自動挑精彩的片段。</li><li><b>挑風格</b>：點會動的小圖就換，預覽馬上跟著變；上面的分類可以縮小範圍。</li><li><b>放歌詞</b>：貼上歌詞按「聽歌對時間」，會自動對好每個字；歌詞樣式、字型、顏色都可以選。</li><li><b>看預覽</b>：不喜歡按「換一種剪法」；只想換其中一格，點下面的小格子再選要換哪一個。</li><li><b>輸出影片</b>：做好後下載，或在手機上直接分享到抖音、YouTube、LINE。</li></ol><p>建議用電腦的 Chrome 或 Edge。iPhone 的 HEIC 照片可以直接丟，會自動轉換（第一張會先下載約 3 MB 的轉換程式）。</p><button id="bHelpX" class="cta">知道了</button></div></div>
-<script type="module" src="app.mjs?v=1.2"></script></body></html>
+<div id="help" hidden><div><h2>怎麼用</h2><ol><li><b>放音樂</b>：做出來的影片會跟音樂一樣長。只想要一段，就按「最熱 30 秒」之類的按鈕，或在波形上拖拉。</li><li><b>放照片、影片</b>：可以一次選很多個。太暗、太糊、重複的會自動略過（想用就點縮圖按「一定要用」）。長影片會自動挑精彩的片段。</li><li><b>挑風格</b>：點會動的小圖就換，預覽馬上跟著變；上面的分類可以縮小範圍。</li><li><b>放歌詞</b>：貼上歌詞按「聽歌對時間」，會自動對好每個字；歌詞樣式、字型、顏色都可以選。</li><li><b>看預覽</b>：每個素材只出現一次，秒數自動分配到整首音樂。不喜歡按「自動重新分配」；想自己調，點下面的小格子，可以改第幾秒出現、長度、前後順序、換素材（電腦可以直接拖）。</li><li><b>輸出影片</b>：做好後按下載，手機會存到相簿。</li></ol><p>建議用電腦的 Chrome 或 Edge。iPhone 的 HEIC 照片可以直接丟，會自動轉換（第一張會先下載約 3 MB 的轉換程式）。</p><button id="bHelpX" class="cta">知道了</button></div></div>
+<script type="module" src="app.mjs?v=1.3"></script></body></html>
