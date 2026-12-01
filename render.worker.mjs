@@ -1,7 +1,8 @@
 // 出片（背景工作）：一格一格畫 → 壓成 MP4，長度和音樂一樣
-import { Sources } from './media.mjs?v=1.1';
-import { Stage, Scene } from './stage.mjs?v=1.1';
-import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=1.1';
+import { Sources } from './media.mjs?v=1.2';
+import { loadFonts } from './text.mjs?v=1.2';
+import { Stage, Scene } from './stage.mjs?v=1.2';
+import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=1.2';
 const SR = 44100;
 
 self.onmessage = async ({ data: o }) => {
@@ -11,6 +12,7 @@ self.onmessage = async ({ data: o }) => {
     const by = new Map(items.map(x => [x.id, x])); for (const s of plan.shots) for (const y of s.layers) y.it = by.get(y.id);
     src = new Sources(items, Math.round(Math.max(W, H) * 1.1)); const cv = new OffscreenCanvas(W, H); stage = new Stage(cv, W, H);
     let lost = false; cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; });
+    if (o.fonts?.length) await loadFonts(self.location.href, o.fonts);
     const sc = new Scene({ stage, plan, A, opt, sources: src }); sc.strict = true;
     const br = o.bitrate; if (!(await canEncodeVideo('avc', { width: W, height: H, bitrate: br }))) throw new Error('這個瀏覽器不能壓 H.264 影片，請改用最新版 Chrome 或 Edge');
     const acodec = (await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SR, bitrate: 192000 })) ? 'aac' : 'opus';

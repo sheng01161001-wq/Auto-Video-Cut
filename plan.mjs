@@ -1,6 +1,6 @@
 // 排剪輯：依節拍和能量決定在哪裡切、放哪個素材、怎麼轉場
-import { styleOf } from './styles.mjs?v=1.1';
-import { energyAt } from './beat.mjs?v=1.1';
+import { styleOf } from './styles.mjs?v=1.2';
+import { energyAt } from './beat.mjs?v=1.2';
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const pickW = (r, list) => { let s = list.reduce((a, x) => a + x[1], 0) * r(); for (const x of list) if ((s -= x[1]) < 0) return x[0]; return list[list.length - 1][0]; };
@@ -132,7 +132,7 @@ export function makePlan(A, items, opt) {
     }
     lastIds = ids;
     if (layers.length > 1) layers.forEach((L, c) => { L.fit = 'cover'; L.cell = ar < 1 ? [0, c / layers.length, 1, 1 / layers.length] : [c / layers.length, 0, 1 / layers.length, 1]; L.delay = Math.min(.16, len * .16) * c; L.side = c % 2 ? 1 : -1; });
-    else if (st.frame && layers[0].it.type === 'photo' && i % 3 !== 2) { layers[0].frame = 1; layers[0].rot = (r() - .5) * .12; }
+    else if (st.frame && (st.frame === 3 || (layers[0].it.type === 'photo' && (st.frame === 2 || i % 3 !== 2)))) { layers[0].frame = st.frame; layers[0].rot = (r() - .5) * .12; }
     // 轉場
     let tr = { type: 'cut', d: 0, dir: [1, 0], rnd: 0 };
     if (i > 0) {
@@ -158,6 +158,6 @@ export function makePlan(A, items, opt) {
 export function replaceLayer(L, it, opt) {
   const st = styleOf(opt.style), N = makeLayer(it, L.len, 0, { ...st, ramp: 0 }, opt, new Map(), Math.random);
   if (L.cell) { N.cell = L.cell; N.delay = L.delay; N.side = L.side; N.fit = 'cover'; }
-  if (L.frame && it.type === 'photo') { N.frame = 1; N.rot = L.rot; }
+  if (L.frame && (it.type === 'photo' || L.frame === 3)) { N.frame = L.frame; N.rot = L.rot; }
   return N;
 }
