@@ -1,10 +1,11 @@
 // 讀照片／影片：尺寸、拍攝時間、清晰度、重點位置、影片精華
-import { Input, ALL_FORMATS, BlobSource, CanvasSink, EncodedPacketSink } from './lib/mediabunny.min.mjs?v=1.0';
+import { Input, ALL_FORMATS, BlobSource, CanvasSink, EncodedPacketSink } from './lib/mediabunny.min.mjs?v=1.1';
 
 export const isAudio = f => /\.(mp3|wav|m4a|aac|flac|ogg|oga|opus|wma|aiff?)$/i.test(f.name) || /^audio\//.test(f.type);
 export const isVideo = f => !isAudio(f) && (/^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|mkv|avi|mts|3gp|ts)$/i.test(f.name));
 export const isPhoto = f => !isAudio(f) && !isVideo(f) && (/^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|avif|hei[cf])$/i.test(f.name));
 
+const DATE = /((?:19|20)\d\d):([01]\d):([0-3]\d) ([0-2]\d):([0-5]\d):([0-5]\d)/g, toTime = a => +new Date(a[1], a[2] - 1, a[3], a[4], a[5], a[6]);
 /** JPG 裡的拍攝時間（修改時間、拍攝時間都有時取最早的） */
 async function exifDate(f) {
   try {
@@ -14,7 +15,7 @@ async function exifDate(f) {
       const m = b.getUint16(p), len = b.getUint16(p + 2);
       if (m === 0xFFE1 && b.getUint32(p + 4) === 0x45786966) {
         const s = new TextDecoder('latin1').decode(new Uint8Array(b.buffer, p, Math.min(len + 2, b.byteLength - p)));
-        const all = [...s.matchAll(/((?:19|20)\d\d):([01]\d):([0-3]\d) ([0-2]\d):([0-5]\d):([0-5]\d)/g)].map(a => +new Date(a[1], a[2] - 1, a[3], a[4], a[5], a[6])).filter(x => x > 0);
+        const all = [...s.matchAll(DATE)].map(toTime).filter(x => x > 0);
         return all.length ? Math.min(...all) : 0;
       }
       if ((m & 0xFF00) !== 0xFF00 || m === 0xFFDA) break;
@@ -48,10 +49,30 @@ export async function bitmap(file, maxEdge) {
   const b = await createImageBitmap(file), k = Math.min(1, maxEdge / Math.max(b.width, b.height)); if (k >= 1) return b;
   const s = await createImageBitmap(b, { resizeWidth: Math.max(1, Math.round(b.width * k)), resizeHeight: Math.max(1, Math.round(b.height * k)), resizeQuality: 'high' }); b.close(); return s;
 }
-async function loadPhoto(it) {
-  let b; try { b = await bitmap(it.file, 640); } catch { throw new Error(it.heic || /\.hei[cf]$/i.test(it.file.name) ? 'HEIC 照片這個瀏覽器打不開，請先轉成 JPG' : '這張照片打不開'); }
+/** iPhone 的 HEIC：瀏覽器打不開時，用程式庫轉成 JPG（只在需要時才下載程式庫） */
+let heicStuck = false;
+async function heicToJpg(file) {
+  if (heicStuck) throw new Error("卡住");
+  const { heicTo } = await import('./lib/heic-to.mjs?v=1.1'); let tm;
+  const b = await Promise.race([heicTo({ blob: file, type: 'bitmap' }), new Promise((_, no) => { tm = setTimeout(() => { heicStuck = true; no(new Error('太久')); }, 60000); })]).finally(() => clearTimeout(tm));
+  try { const k = Math.min(1, 2400 / Math.max(b.width, b.height)), c = new OffscreenCanvas(Math.max(1, Math.round(b.width * k)), Math.max(1, Math.round(b.height * k))), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, c.width, c.height); return await c.convertToBlob({ type: 'image/jpeg', quality: .93 }); }
+  finally { b.close(); }
+}
+async function heicDate(f) {
+  try {
+    const s = new TextDecoder('latin1').decode(await f.arrayBuffer()), i = s.search(/Exif\0\0(?:II\*\0|MM\0\*)/); if (i < 0) return 0;
+    const all = [...s.slice(i, i + 65536).matchAll(DATE)].map(toTime).filter(x => x > 0); return all.length ? Math.min(...all) : 0;
+  } catch { return 0; }
+}
+async function loadPhoto(it, onP) {
+  let b; const heic = it.heic || /\.hei[cf]$/i.test(it.file.name);
+  try { b = await bitmap(it.file, 640); } catch {
+    if (!heic) throw new Error('這張照片打不開'); onP?.('轉換 iPhone 照片…');
+    try { it.img = await heicToJpg(it.file); } catch (e) { throw new Error(/import|fetch|module/i.test(e?.message || '') ? 'HEIC 轉換程式下載不到，請檢查網路、重新整理再試' : heicStuck ? 'HEIC 轉換卡住了，請重新整理網頁再試' : '這張 HEIC 照片轉不出來，檔案可能壞了'); }
+    b = await bitmap(it.img, 640);
+  }
   it.w = b.width; it.h = b.height; it.thumb = thumb(b, b.width, b.height); const s = stats(b, b.width, b.height, 256); b.close();
-  Object.assign(it, { focus: s.focus, hash: s.hash, sharp: s.sharp, bri: s.bri, con: s.con, date: (await exifDate(it.file)) || it.file.lastModified || 0 });
+  Object.assign(it, { focus: s.focus, hash: s.hash, sharp: s.sharp, bri: s.bri, con: s.con, date: (heic ? await heicDate(it.file) : await exifDate(it.file)) || it.file.lastModified || 0 });
   if (s.bri < .1) it.why = '太暗'; else if (s.bri > .96) it.why = '太亮'; else if (s.con < .03) it.why = '沒有內容'; else if (s.sharp < .1) it.why = '模糊';
   it.weak = !!it.why; it.score = Math.min(1, s.sharp) * .6 + s.con + s.col * .5 - (it.weak ? 1 : 0);
 }
@@ -96,13 +117,13 @@ async function loadVideo(it, onP, alive) {
 async function sniff(f) {
   const b = new Uint8Array(await f.slice(0, 16).arrayBuffer()), s = String.fromCharCode(...b); f.head = s;
   if (f.size < 1500 && /^(<\?xml|<!doc|<html|\{)/i.test(s)) throw new Error('這個檔案是壞的（內容不是照片也不是影片），請重新下載');
-  if ((b[0] === 0xFF && b[1] === 0xD8) || s.startsWith('PNG') || s.startsWith('GIF8') || (s.startsWith('RIFF') && s.slice(8, 12) === 'WEBP') || /^ftyp(hei[cx]|mif1|msf1|avif)/.test(s.slice(4))) return 'photo';
+  if ((b[0] === 0xFF && b[1] === 0xD8) || s.startsWith('PNG') || s.startsWith('GIF8') || (s.startsWith('RIFF') && s.slice(8, 12) === 'WEBP') || /^ftyp(hei[cxms]|hev[cxms]|mif1|msf1|avif)/.test(s.slice(4))) return 'photo';
   if (s.slice(4, 8) === 'ftyp' || s.startsWith('Eß£')) return 'video';
   return '';
 }
 export async function loadItem(it, onP, alive) {
-  let k; try { k = await sniff(it.file); } catch (e) { throw /壞/.test(e.message) ? e : new Error('這個檔案讀不到'); } if (k) it.type = k; it.heic = k === 'photo' && /^ftyp(hei|mif|msf)/.test(it.file.head?.slice(4) || '');
-  if (it.type === 'photo') await loadPhoto(it); else await loadVideo(it, onP, alive); it.ready = true;
+  let k; try { k = await sniff(it.file); } catch (e) { throw /壞/.test(e.message) ? e : new Error('這個檔案讀不到'); } if (k) it.type = k; it.heic = k === 'photo' && /^ftyp(hei|hev|mif|msf)/.test(it.file.head?.slice(4) || '');
+  if (it.type === 'photo') await loadPhoto(it, onP); else await loadVideo(it, onP, alive); it.ready = true;
 }
 /** 找出重複的照片，只留最清楚的 */
 export function markDup(items) {
@@ -119,7 +140,7 @@ export class Sources {
   constructor(items, maxEdge) { this.items = new Map(items.map(x => [x.id, x])); this.max = maxEdge; this.ph = new Map(); this.vid = new Map(); this.st = new Map(); }
   async photo(id) {
     const c = this.ph.get(id); if (c) { this.ph.delete(id); this.ph.set(id, c); return c; }
-    const p = bitmap(this.items.get(id).file, this.max); this.ph.set(id, p); p.catch(() => this.ph.delete(id));
+    const it = this.items.get(id), p = bitmap(it.img || it.file, this.max); this.ph.set(id, p); p.catch(() => this.ph.delete(id));
     while (this.ph.size > 10) { const [k, v] = this.ph.entries().next().value; this.ph.delete(k); v.then(b => b.close(), () => { }); }
     return p;
   }

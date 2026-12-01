@@ -1,7 +1,7 @@
 // 畫面引擎（WebGL2）：素材取景、轉場、節拍特效、調色、字幕。預覽、風格縮圖、出片共用
-import { TRANS, styleOf } from './styles.mjs?v=1.0';
-import { srcTime } from './plan.mjs?v=1.0';
-import { energyAt } from './beat.mjs?v=1.0';
+import { TRANS, styleOf } from './styles.mjs?v=1.1';
+import { srcTime } from './plan.mjs?v=1.1';
+import { energyAt } from './beat.mjs?v=1.1';
 
 const VS = `#version 300 es
 in vec2 a;uniform vec2 uC,uS,uRes;uniform float uR;uniform vec4 uUV;out vec2 v;

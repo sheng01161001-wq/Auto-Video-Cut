@@ -19,8 +19,8 @@
 - 音量拉到約 -10 LUFS（可以關）。
 
 ## 限制
-- iPhone 的 HEIC 照片在電腦瀏覽器打不開，要先轉 JPG。
+- iPhone 的 HEIC 照片可以直接丟，會自動轉換（每張約幾秒）。
 - iPhone 的 HEVC 影片要瀏覽器有開圖形加速才讀得到。
 
 ## 授權
-影片讀寫使用 Mediabunny（MPL-2.0）。
+影片讀寫使用 Mediabunny（MPL-2.0）；HEIC 轉換使用 heic-to 1.6.7／libheif（LGPL-3.0，原始碼 https://github.com/hoppergee/heic-to ）。

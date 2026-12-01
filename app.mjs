@@ -1,12 +1,12 @@
 // 自動剪片：主流程與畫面
-import { decode, toMono, toI16, wavBlob, master, SR } from './audio.mjs?v=1.0';
-import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=1.0';
-import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=1.0';
-import { STYLES, styleOf } from './styles.mjs?v=1.0';
-import { makePlan, replaceLayer } from './plan.mjs?v=1.0';
-import { Stage, Scene } from './stage.mjs?v=1.0';
-import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=1.0';
-const VERSION = '1.0';
+import { decode, toMono, toI16, wavBlob, master, SR } from './audio.mjs?v=1.1';
+import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=1.1';
+import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=1.1';
+import { STYLES, styleOf } from './styles.mjs?v=1.1';
+import { makePlan, replaceLayer } from './plan.mjs?v=1.1';
+import { Stage, Scene } from './stage.mjs?v=1.1';
+import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=1.1';
+const VERSION = '1.1';
 
 const $ = id => document.getElementById(id);
 const el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c.filter(x => x != null)); return e; };
@@ -81,7 +81,7 @@ async function pump() {
   if (loading) return; loading = true;
   for (; ;) {
     const it = S.items.find(i => !i.ready && !i.bad); if (!it) break; S.loadingNow = it; schedule();
-    try { await loadItem(it, p => { it.p = p; const s = it.el?.querySelector('s'); if (s) s.textContent = `看影片 ${Math.round(p * 100)}%`; }, () => S.items.includes(it)); }
+    try { await loadItem(it, p => { it.p = p; const s = it.el?.querySelector('s'); if (s) s.textContent = typeof p === 'string' ? p : `看影片 ${Math.round(p * 100)}%`; }, () => S.items.includes(it)); }
     catch (e) { it.bad = /[一-鿿]/.test(e.message || '') ? e.message : '這個檔案讀不到'; }
     tile(it); state();
   }
@@ -255,7 +255,7 @@ async function exportVideo() {
     try { wl = await navigator.wakeLock?.request('screen'); } catch { }
     await P.lock; await new Promise(r => setTimeout(r, 30)); const [L, R] = await mixAudio(); if (S.cancel) throw new Error('停止');
     LV.txt('正在做影片（請不要關掉這個網頁）'); LV.set(.05); const o = curOpt(), dur = L.length / SR, base = O.q === '720' ? 6e6 : 12e6;
-    const slim = i => ({ id: i.id, type: i.type, file: i.file, name: i.file.name, w: i.w, h: i.h, dur: i.dur, t00: i.t00, focus: i.focus }), ids = new Set(S.plan.shots.flatMap(s => s.layers.map(l => l.id)));
+    const slim = i => ({ id: i.id, type: i.type, file: i.file, img: i.img, name: i.file.name, w: i.w, h: i.h, dur: i.dur, t00: i.t00, focus: i.focus }), ids = new Set(S.plan.shots.flatMap(s => s.layers.map(l => l.id)));
     const plan = { dur, shots: S.plan.shots.map(s => ({ ...s, layers: s.layers.map(({ it, ...l }) => l) })) }; plan.shots[plan.shots.length - 1].t1 = dur;
     const r = await new Promise((ok, no) => {
       stopIt = no; w = new Worker('render.worker.mjs?v=' + VERSION, { type: 'module' }); w.onerror = e => no(new Error('背景程式開不起來：' + (e.message || '請重新整理再試')));
