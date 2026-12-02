@@ -1,15 +1,19 @@
 // 自動剪片：主流程與畫面
-import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=1.3';
-import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=1.3';
-import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=1.3';
-import { STYLES, CATS, styleOf } from './styles.mjs?v=1.3';
-import { makePlan } from './plan.mjs?v=1.3';
-import { Stage, Scene } from './stage.mjs?v=1.3';
-import { setupLyrics } from './lyricui.mjs?v=1.3';
-import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=1.3';
-const VERSION = '1.3';
+import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=1.4';
+import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=1.4';
+import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=1.4';
+import { STYLES, CATS, styleOf } from './styles.mjs?v=1.4';
+import { makePlan } from './plan.mjs?v=1.4';
+import { Stage, Scene } from './stage.mjs?v=1.4';
+import { setupLyrics } from './lyricui.mjs?v=1.4';
+import { chroma, findChorus } from './chorus.mjs?v=1.4';
+import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=1.4';
+import { loadFonts } from './text.mjs?v=1.4';
+import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=1.4';
+const VERSION = '1.4';
 
 const $ = id => document.getElementById(id);
+const hard = () => S.busy && !S.lyBusy;   // 出片中才鎖住；聽歌時可以繼續調
 const el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c.filter(x => x != null)); return e; };
 const mmss = s => { s = Math.floor(s + .05); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
@@ -18,8 +22,9 @@ const RATIO = { '9:16': [1080, 1920], '3:4': [1080, 1440], '1:1': [1080, 1080], 
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('autocut.' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('autocut.' + k, JSON.stringify(v)); } catch { } }, del: k => { try { localStorage.removeItem('autocut.' + k); } catch { } } };
 const copyCanvas = c => { const k = Math.min(1, 110 / Math.min(c.width, c.height)), d = el('canvas', { width: Math.round(c.width * k), height: Math.round(c.height * k) }); d.getContext('2d').drawImage(c, 0, 0, d.width, d.height); return d; };
 
-const S = { music: null, items: [], span: 'all', own: null, plan: null, A: null, sel: null, shot: -1, busy: false, seed: 1, hist: [], blocks: null, keep: null, nid: 1 };
-const O = Object.assign({ style: 'beat', ratio: '9:16', pace: 'auto', order: 'auto', repeat: false, fit: 'auto', fx: 'on', grid: true, autoPick: true, color: true, fade: true, loud: true, orig: 0, deco: true, ly: 'ktv', lFont: 'black', tFont: 'black', lCol: '#ffffff', lHi: '#d4ff3a', lPos: 'bottom', lSize: 1, q: MOBILE ? '720' : '1080', trans: 'all' }, mem.get('opt', {}));
+const S = { lyBusy: false, music: null, items: [], span: 'all', own: null, plan: null, A: null, sel: null, shot: -1, busy: false, seed: 1, hist: [], blocks: null, keep: null, nid: 1 };
+const O = Object.assign({ style: 'beat', ratio: '9:16', pace: 'auto', order: 'auto', repeat: false, fit: 'auto', fx: 'on', grid: true, autoPick: true, color: true, fade: true, loud: true, orig: 0, deco: true, ly: 'ktv', lFont: 'black', tFont: 'black', lCol: '#ffffff', lHi: '#d4ff3a', lPos: 'bottom', lSize: 1, q: MOBILE ? '720' : '1080', trans: 'all', lyAuto: true, lyNet: true }, mem.get('opt', {}));
+for (const k of ['tx', 'tf']) if (!O[k] || typeof O[k] !== 'object' || Array.isArray(O[k])) O[k] = {};
 O.title = ''; O.sub = ''; O.end = ''; if (!STYLES.some(s => s.id === O.style)) O.style = 'beat'; for (const k of ['lCol', 'lHi']) if (!/^#[0-9a-f]{6}$/i.test(O[k])) O[k] = '#ffffff';
 if (!mem.get('v13', 0)) { O.order = 'auto'; O.repeat = false; mem.set('v13', 1); }   // 1.3 起預設不重複
 if (!RATIO[O.ratio]) O.ratio = '9:16';
@@ -43,34 +48,51 @@ async function setMusic(f) {
     const d = await decode(f); if (tok !== mTok) return; if (d.dur < 2) throw new Error('音樂太短（不到 2 秒）');
     if (d.dur > 900) throw new Error('音樂超過 15 分鐘，請先剪短');
     const y = toMono(d.L, d.R); const A = await analyze(y, p => { if (tok === mTok) $('mState').textContent = `聽節拍 ${Math.round(p * 100)}%`; }); if (tok !== mTok) return;
-    S.music = { file: f, name: f.name.replace(/\.[^.]+$/, ''), L: d.L, R: d.R, A, dur: d.dur, peaks: peaks(y) }; S.own = [0, Math.min(d.dur, 30)]; if (S.span !== 'all' && S.span !== 'own' && +S.span >= d.dur) S.span = 'all';
+    const Ch = await chroma(y, p => { if (tok === mTok) $('mState').textContent = `找副歌 ${Math.round(p * 100)}%`; }).catch(() => null); if (tok !== mTok) return;
+    let tags = {}, inp; try { inp = openVideo(f); tags = await inp.getMetadataTags() || {}; } catch { } finally { try { inp?.dispose?.(); } catch { } } if (tok !== mTok) return;
+    S.music = { file: f, name: f.name.replace(/\.[^.]+$/, ''), L: d.L, R: d.R, A, Ch, dur: d.dur, peaks: peaks(y), tags: { title: tags.title || '', artist: tags.artist || '', lyrics: tags.lyrics || '' } };
+    S.chorus = findChorus(A, Ch); S.span = S.chorus ? 'chorus' : 'all'; S.own = S.chorus ? [S.chorus.a, S.chorus.b] : [0, Math.min(d.dur, 30)];
     $('mState').textContent = `${mmss(d.dur)}・${Math.round(A.bpm)} 拍/分`; $('mBox').hidden = false; segUI(); applySpan(); LU.newMusic();
   } catch (e) { if (tok === mTok) { $('mState').textContent = '讀不到'; $('mName').textContent = e.message?.startsWith('音樂') || /[一-鿿]/.test(e.message || '') ? e.message : '這個音樂檔讀不到，請換 MP3、WAV 或 M4A'; } }
 }
 function peaks(y) { const n = 900, o = new Float32Array(n), k = y.length / n; for (let i = 0; i < n; i++) { let m = 0; for (let j = Math.floor(i * k); j < (i + 1) * k; j += 7) m = Math.max(m, Math.abs(y[j] || 0)); o[i] = m; } return o; }
-function spanNow() { const m = S.music; if (!m) return [0, 0]; if (S.span === 'all') return [0, m.dur]; if (S.span === 'own') return S.own; return hotSpan(m.A, +S.span); }
+function spanNow() { const m = S.music; if (!m) return [0, 0]; if (S.span === 'all' || (S.span === 'chorus' && !S.chorus)) return [0, m.dur]; if (S.span === 'chorus') return [S.chorus.a, S.chorus.b]; if (S.span === 'own') return S.own; return hotSpan(m.A, +S.span); }
 function applySpan() {
   const m = S.music; if (!m) return; const [a, b] = spanNow(), i = Math.round(a * SR), j = Math.min(m.L.length, Math.round(b * SR));
   S.cut = { L: m.L.subarray(i, j), R: m.R.subarray(i, j), a: i / SR, b: j / SR }; S.A = a === 0 && b === m.dur ? m.A : sliceAnalysis(m.A, i / SR, j / SR); S.A.dur = (j - i) / SR;
   if (S.url) URL.revokeObjectURL(S.url); S.url = URL.createObjectURL(wavBlob(S.cut.L, S.cut.R)); audio.src = S.url;
-  $('mInfo').textContent = `影片會做成 ${S.A.dur.toFixed(1)} 秒` + (S.span === 'all' ? '（跟音樂一樣長）' : `（取音樂的 ${mmss(a)} ～ ${mmss(b)}）`) + `，抓到 ${S.A.beats.length} 個節拍、${S.A.drops.length} 個重拍點。`;
-  $('sa').value = a.toFixed(1); $('sb').value = b.toFixed(1); $('ownBox').hidden = S.span !== 'own'; drawWave(); S.blocks = null; S.hist = []; newPlan();
+  $('mInfo').textContent = `影片會做成 ${S.A.dur.toFixed(1)} 秒` + (a === 0 && b === m.dur ? '（跟音樂一樣長）' : S.span === 'chorus' ? `（自動抓的副歌 ${mmss(a)} ～ ${mmss(b)}，${S.chorus.how}；不對可以按「自己選」）` : `（取音樂的 ${mmss(a)} ～ ${mmss(b)}）`) + `，抓到 ${S.A.beats.length} 個節拍、${S.A.drops.length} 個重拍點。`;
+  $('sa').value = a.toFixed(1); $('sb').value = b.toFixed(1); $('ownBox').hidden = S.span !== 'own'; lyPick(); drawWave(); S.blocks = null; S.hist = []; newPlan();
 }
 function drawWave() {
   const m = S.music, c = $('wave'); if (!m || !c.clientWidth) return; const dp = Math.min(2, devicePixelRatio || 1), W = c.width = Math.round(c.clientWidth * dp), H = c.height = Math.round(84 * dp), x = c.getContext('2d'), [a, b] = spanNow();
   x.clearRect(0, 0, W, H); const n = m.peaks.length; for (let i = 0; i < n; i++) { const t = i / n * m.dur, h = Math.max(1, m.peaks[i] * H * .46); x.fillStyle = t >= a && t <= b ? '#d4ff3a' : '#3a424d'; x.fillRect(i / n * W, H / 2 - h, Math.max(1, W / n - .5), h * 2); }
   x.fillStyle = '#ff5a36'; for (const d of m.A.drops) { x.fillRect(d / m.dur * W - dp, 0, 2 * dp, H); }
+  if (S.chorus && S.span !== 'chorus') { x.strokeStyle = '#7fd6ff'; x.lineWidth = 2 * dp; x.setLineDash([5 * dp, 4 * dp]); x.strokeRect(S.chorus.a / m.dur * W, dp, (S.chorus.b - S.chorus.a) / m.dur * W, H - 2 * dp); x.setLineDash([]); x.fillStyle = '#7fd6ff'; x.font = `${11 * dp}px sans-serif`; x.fillText('副歌', S.chorus.a / m.dur * W + 4 * dp, 13 * dp); }
 }
 {
   let drag = null; const c = $('wave'), tx = e => { const r = c.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * S.music.dur; };
-  c.onpointerdown = e => { if (!S.music || S.busy) return; drag = { t: tx(e), x: e.clientX, mv: false }; c.setPointerCapture(e.pointerId); };
+  c.onpointerdown = e => { if (!S.music || hard()) return; drag = { t: tx(e), x: e.clientX, mv: false }; c.setPointerCapture(e.pointerId); };
   c.onpointermove = e => { if (!drag) return; if (Math.abs(e.clientX - drag.x) > 6) drag.mv = true; if (!drag.mv) return; const t = tx(e); S.span = 'own'; S.own = [Math.min(t, drag.t), Math.max(t, drag.t)]; drawWave(); };
   c.onpointerup = c.onpointercancel = () => { if (drag?.mv) { fixOwn(); segUI(); applySpan(); } drag = null; };
 }
 function fixOwn() { let [a, b] = S.own; const D = S.music.dur; a = Math.max(0, Math.min(a || 0, D - 2)); b = Math.min(D, Math.max(a + 2, b || 0)); S.own = [a, b]; }
-for (const id of ['sa', 'sb']) $(id).onchange = () => { if (!S.music || S.busy) return; S.own = [+$('sa').value, +$('sb').value]; fixOwn(); applySpan(); };
-function segUI() { for (const b of $('spanSeg').children) { b.classList.toggle('on', b.dataset.v === S.span); const n = +b.dataset.v; b.hidden = n > 0 && S.music && n >= S.music.dur; } }
-$('spanSeg').onclick = e => { const v = e.target.dataset?.v; if (!v || S.busy) return; S.span = v; segUI(); applySpan(); };
+for (const id of ['sa', 'sb']) $(id).onchange = () => { if (!S.music || hard()) return; S.own = [+$('sa').value, +$('sb').value]; fixOwn(); applySpan(); };
+function segUI() { for (const b of $('spanSeg').children) { b.classList.toggle('on', b.dataset.v === S.span); const n = +b.dataset.v; b.hidden = (n > 0 && S.music && n >= S.music.dur) || (b.dataset.v === 'chorus' && !S.chorus); } }
+$('spanSeg').onclick = e => { const v = e.target.dataset?.v; if (!v || hard() || v === S.span) return; if (v === 'own' && S.music) S.own = spanNow(); S.span = v; segUI(); applySpan(); };
+/** 有歌詞時：自己選段落可以直接挑「從哪一句唱到哪一句」 */
+function lyPick() {
+  const B = $('lyPick'), cs = S.ly?.cues || []; B.hidden = S.span !== 'own' || cs.length < 2 || !S.music; if (B.hidden) return;
+  const [a, b] = S.own, opt = (c, i, v) => el('option', { value: i, textContent: `${mmss(v)}　${c.text.slice(0, 18)}` }), sa = el('select', {}, ...cs.map((c, i) => opt(c, i, c.s))), sb = el('select', {}, ...cs.map((c, i) => opt(c, i, c.e)));
+  let ia = cs.findIndex(c => c.e > a + .3); if (ia < 0) ia = 0; let ib = cs.length - 1; while (ib > ia && cs[ib].s > b - .3) ib--; sa.value = ia; sb.value = ib;
+  const go = () => { if (hard()) return; const i = +sa.value, j = Math.max(i, +sb.value), beats = S.music.A.beats; let s0 = Math.max(0, cs[i].s - .3), e0 = Math.min(S.music.dur, cs[j].e + .4); for (const q of beats) if (q.t <= s0) s0 = Math.max(0, q.t); else break; const nb = beats.find(q => q.t >= e0); if (nb) e0 = nb.t; S.own = [s0, e0]; fixOwn(); applySpan(); };
+  sa.onchange = sb.onchange = go; B.replaceChildren(el('span', { textContent: '照歌詞選：從 ' }), sa, el('span', { textContent: ' 唱到 ' }), sb);
+}
+function reChorus() { // 歌詞變了 → 副歌用歌詞重新找
+  const m = S.music; if (!m) return; const c = findChorus(m.A, m.Ch, S.ly?.cues || [], LU.chorusMarks()), old = S.chorus;
+  const same = (!c && !old) || (c && old && Math.abs(c.a - old.a) < .05 && Math.abs(c.b - old.b) < .05);
+  if (same) return lyPick(); if (S.span === 'chorus') { if (S.busy || S.blocks) return; S.chorus = c; segUI(); applySpan(); } else { S.chorus = c; segUI(); drawWave(); lyPick(); }   // 正在用副歌但不能重排時，先留著舊的，畫面和影片才會一致
+}
 
 /* ---------- 素材 ---------- */
 let loading = false;
@@ -106,7 +128,7 @@ function grid() {
 function state() { const r = S.items.filter(i => i.ready), v = r.filter(i => i.type === 'video').length, bad = S.items.filter(i => i.bad).length, w = S.items.length - r.length - bad; $('iState').textContent = S.items.length ? `照片 ${r.length - v}・影片 ${v}` + (w ? `・讀取中 ${w}` : '') + (bad ? `・讀不到 ${bad}` : '') : '0 個'; }
 function itemBar() {
   const it = S.sel, B = $('itemBar'); if (!it || !S.items.includes(it)) { B.hidden = true; S.sel = null; return; } B.hidden = false;
-  const bt = (t, f, dis) => el('button', { textContent: t, onclick: () => { if (!S.busy) f(); }, disabled: !!dis });
+  const bt = (t, f, dis) => el('button', { textContent: t, onclick: () => { if (!hard()) f(); }, disabled: !!dis });
   const mv = d => () => { if (O.order === 'time') S.items = shown(); const i = S.items.indexOf(it), j = i + d; if (j < 0 || j >= S.items.length) return; S.items.splice(i, 1); S.items.splice(j, 0, it); O.order = 'mine'; S.blocks = null; mem.set('opt', O); opts(); grid(); newPlan(); };
   B.replaceChildren(el('p', { textContent: it.bad ? `${it.file.name}：${it.bad}` : it.file.name + (it.why ? `（${it.why}，預設不用）` : '') }), el('div', { className: 'row' },
     it.bad ? null : bt(it.must ? '⭐ 取消一定要用' : '⭐ 一定要用', () => { it.must = !it.must; S.blocks = null; markDup(S.items); grid(); newPlan(); }), bt('← 往前', mv(-1)), bt('往後 →', mv(1)),
@@ -146,14 +168,40 @@ const OPT = [
   ['fade', '結尾淡出', [[true, '開'], [false, '關']]],
   ['orig', '影片原本的聲音（輸出後才聽得到）', [[0, '不要'], [.25, '小聲'], [.6, '大聲']]],
   ['loud', '音量拉到流行歌響度', [[true, '開'], [false, '原音量']]],
+  ['lyAuto', '放音樂時自動帶入歌詞', [[true, '開'], [false, '關']]],
+  ['lyNet', '上網找歌詞（只送出歌名）', [[true, '開'], [false, '關']]],
   ['q', '輸出畫質', [['1080', '1080p 高畫質'], ['720', '720p 比較快']]],
 ];
 const VISUAL = new Set(['repeat', 'ratio', 'pace', 'order', 'fit', 'trans', 'grid', 'autoPick']);
 function opts() {
-  $('opts').replaceChildren(...OPT.map(([k, n, vs]) => el('div', { className: 'op' }, el('span', { textContent: n }), el('div', { className: 'row' }, ...vs.map(([v, t]) => el('button', { textContent: t, className: O[k] === v ? 'on' : '', onclick: () => { if (S.busy || O[k] === v) return; O[k] = v; mem.set('opt', O); opts(); if (k === 'ratio') thumbs.reset(); if (k === 'order' || k === 'autoPick') grid(); if (['repeat', 'order', 'autoPick', 'grid', 'pace'].includes(k)) { S.blocks = null; S.hist = []; } if (VISUAL.has(k)) newPlan(); else refresh(); } }))))),
+  $('opts').replaceChildren(...OPT.map(([k, n, vs]) => el('div', { className: 'op' }, el('span', { textContent: n }), el('div', { className: 'row' }, ...vs.map(([v, t]) => el('button', { textContent: t, className: O[k] === v ? 'on' : '', onclick: () => { if (hard() || O[k] === v) return; O[k] = v; mem.set('opt', O); opts(); if (k === 'ratio') thumbs.reset(); if (k === 'order' || k === 'autoPick') grid(); if (['repeat', 'order', 'autoPick', 'grid', 'pace'].includes(k)) { S.blocks = null; S.hist = []; } if (VISUAL.has(k)) newPlan(); else refresh(); } }))))),
     ...[['title', '片頭大標題（可不填）'], ['sub', '片頭小字（可不填）'], ['end', '片尾文字（可不填）']].map(([k, n]) => el('div', { className: 'op' }, el('span', { textContent: n }), el('div', { className: 'row' }, el('input', { type: 'text', maxLength: 30, value: O[k], oninput: e => { O[k] = e.target.value.trim(); refresh(); } })))));
 }
-const curOpt = () => { const [W, H] = RATIO[O.ratio], k = O.q === '720' ? 2 / 3 : 1; return { ...O, W: Math.round(W * k / 2) * 2, H: Math.round(H * k / 2) * 2, fadeIn: false, fadeOut: O.fade, blocks: S.blocks, lyrics: S.cut ? LU.forSpan(S.cut.a, S.A.dur) : null, seed: S.seed }; };
+const curOpt = () => { const [W, H] = RATIO[O.ratio], k = O.q === '720' ? 2 / 3 : 1; return { ...O, W: Math.round(W * k / 2) * 2, H: Math.round(H * k / 2) * 2, fadeIn: false, fadeOut: O.fade, blocks: S.blocks, lyrics: S.cut ? LU.forSpan(S.cut.a, S.A.dur) : null, seed: S.seed, tx: txOf(styleOf(O.style)), tf: tfOf(styleOf(O.style)) }; };
+
+/* ---------- 模板文字、MV 歌詞 ---------- */
+const p2 = n => String(n).padStart(2, '0');
+const today = () => { const n = new Date(); return `${n.getFullYear()}.${p2(n.getMonth() + 1)}.${p2(n.getDate())}`; };
+const autoVal = d => d === '@date' ? today() : d === '@song' ? (S.music?.tags?.title || S.music?.name || '我的歌') : d === '@artist' ? (S.music?.tags?.artist || '') : d;
+/** 這個風格的文字：自己打的優先，空白就用預設 */
+function txOf(st) { const o = {}, mine = O.tx[st.id] || {}; for (const [k, , d] of st.tx || []) { const v = mine[k]; o[k] = v == null || v === '' ? autoVal(d) : v.trim(); } return o; }
+const tfOf = st => O.tf[st.id] || st.tf || 'black';
+const demoLy = L => ({ style: L.ly, font: L.font, color: L.col, hi: L.hi, pos: L.pos, size: L.size, cues: [{ s: .3, e: 3.7, text: '聽見你的聲音' }, { s: 4, e: 7.6, text: '溫柔了歲月' }] });
+/** MV 模板：套用它的歌詞樣式、字型、顏色 */
+function applyLyr(st) { const L = st.lyr; if (!L) return; Object.assign(O, { ly: L.ly, lFont: L.font, lPos: L.pos, lSize: L.size, lCol: L.col, lHi: L.hi }); LU.sync(); }
+let txFor = '';
+function txPanel(soft) {
+  const st = styleOf(O.style), B = $('txBox'), sl = st.tx || []; if (!sl.length && !st.lyr) { B.hidden = true; txFor = ''; return; }
+  if (soft && txFor === st.id + (S.music?.name || '')) return; txFor = st.id + (S.music?.name || ''); B.hidden = false; const mine = O.tx[st.id] ||= {};
+  const rows = sl.map(([k, n, d]) => el('div', { className: 'op' }, el('span', { textContent: n }), el('div', { className: 'row' }, el('input', { type: 'text', maxLength: 40, value: mine[k] ?? '', placeholder: autoVal(d) || '（不放字）', oninput: e => { mine[k] = e.target.value; mem.set('opt', O); refresh(); } }))));
+  const cur = tfOf(st), sel = el('select', { 'aria-label': '模板字型', onchange: async e => { const id = e.target.value; $('txMsg').textContent = `載入「${fontOf(id).name}」…`; try { await loadFonts(import.meta.url, [id]); O.tf[st.id] = id; mem.set('opt', O); $('txMsg').textContent = ''; refresh(); } catch (er) { $('txMsg').textContent = er.message; e.target.value = tfOf(st); } } },
+    ...GROUPS.filter(([g]) => g !== 'all').map(([g, n]) => { const L = allFonts().filter(f => f.g === g); return L.length ? el('optgroup', { label: n }, ...L.map(f => el('option', { value: f.id, textContent: f.name, selected: f.id === cur }))) : null; }));
+  const reset = el('button', { className: 'ghost', textContent: '文字和字型恢復預設', onclick: () => { if (hard()) return; O.tx[st.id] = {}; delete O.tf[st.id]; mem.set('opt', O); loadFonts(import.meta.url, [tfOf(st)]).catch(() => { }).then(refresh); txFor = ''; txPanel(); } });
+  B.replaceChildren(el('h3', { textContent: `「${st.name}」的文字（直接改，預覽馬上變）` }),
+    ...(sl.length ? [...rows, el('div', { className: 'op' }, el('span', { textContent: '文字字型' }), el('div', { className: 'row' }, sel, reset)), el('p', { className: 'dim', textContent: '空白＝用灰字的預設（日期是今天、歌名是音樂檔名）；不想要那行字就打一個空格。' })] : []),
+    st.lyr ? el('p', { className: 'dim', textContent: `這是 MV 模板：已經幫你套好歌詞樣式和字型（第 4 步可以再改）。` + (S.ly?.cues?.length ? '' : '放音樂會自動帶入歌詞。') }) : null, el('p', { id: 'txMsg', className: 'dim' }));
+  loadFonts(import.meta.url, [cur]).catch(() => { });
+}
 
 /* ---------- 風格縮圖（會動） ---------- */
 const thumbs = {
@@ -168,14 +216,15 @@ const thumbs = {
     try { this.stage?.dispose(); this.stage = new Stage(el('canvas'), W, H); } catch (e) { $('warn').hidden = false; $('warn').textContent = e.message; return; }
     const beats = []; for (let i = 1; i < 16; i++) beats.push({ t: i * .5, s: i % 2 ? .6 : 1, p: i % 4 }); const A = { dur: 8, bpm: 120, per: .5, beats, drops: [2, 6], energy: new Float32Array(801).fill(.85) };
     const src = { photo: async id => its.find(x => x.id === id).c, frame: async () => null, keepOnly: async () => { }, close() { }, st: new Map() };
-    if (!this.list.length) { $('styles').replaceChildren(...STYLES.map(s => { const c = el('canvas'), b = el('button', { className: 'stl', onclick: () => { if (S.busy || O.style === s.id) return; O.style = s.id; mem.set('opt', O); this.mark(); newPlan(); } }, c, el('div', {}, el('b', { textContent: s.name }), el('small', { textContent: s.desc }))); this.list.push({ s, c, b }); return b; })); const io = new IntersectionObserver(es => { for (const e of es) { const x = this.list.find(l => l.b === e.target); if (x) x.vis = e.isIntersecting; } }); for (const x of this.list) io.observe(x.b); }
-    for (const x of this.list) { x.c.width = W; x.c.height = H; const opt = { style: x.s.id, W, H, repeat: true, order: 'mine', seed: 7, fit: 'auto', tFont: 'black', fadeIn: false, fadeOut: false }; x.sc = new Scene({ stage: this.stage, plan: makePlan(A, its, opt), A, opt, sources: src }); x.drawn = false; }
+    if (!this.list.length) { $('styles').replaceChildren(...STYLES.map(s => { const c = el('canvas'), b = el('button', { className: 'stl', onclick: () => { if (hard() || O.style === s.id) return; O.style = s.id; applyLyr(s); mem.set('opt', O); this.mark(); newPlan(); } }, c, el('div', {}, el('b', { textContent: s.name }), el('small', { textContent: s.desc }))); this.list.push({ s, c, b }); return b; })); const io = new IntersectionObserver(es => { for (const e of es) { const x = this.list.find(l => l.b === e.target); if (x) x.vis = e.isIntersecting; } }); for (const x of this.list) io.observe(x.b); }
+    for (const x of this.list) { x.c.width = W; x.c.height = H; const opt = { style: x.s.id, W, H, repeat: true, order: 'mine', seed: 7, fit: 'auto', tFont: 'black', fadeIn: false, fadeOut: false, tx: txOf(x.s), tf: tfOf(x.s), lyrics: x.s.lyr ? demoLy(x.s.lyr) : null }; x.sc = new Scene({ stage: this.stage, plan: makePlan(A, its, opt), A, opt, sources: src }); x.drawn = false; }
     this.mark(); this.go();
   },
   mark() {
     for (const x of this.list) { x.b.classList.toggle('on', x.s.id === O.style); x.b.hidden = this.cat !== 'all' && x.s.cat !== this.cat; }
     $('cats').replaceChildren(...[['all', `全部 ${STYLES.length}`], ...CATS.map(([c, n]) => [c, `${n} ${STYLES.filter(s => s.cat === c).length}`])].map(([c, n]) => el('button', { textContent: n, className: this.cat === c ? 'on' : '', onclick: () => { this.cat = c; mem.set('cat', c); this.mark(); $('styles').scrollTo({ top: 0, left: 0 }); } })));
-    $('stName').textContent = '目前：' + styleOf(O.style).name;
+    $('stName').textContent = '目前：' + styleOf(O.style).name; txPanel();
+    const cs = styleOf(O.style), want = [tfOf(cs), cs.lyr?.font].filter(Boolean);   // 只先載目前選的，小圖缺字型會用預設字 loadFonts(import.meta.url, want).catch(() => { });
   },
   go() {
     cancelAnimationFrame(this.raf); const st = this.stage; let wait = false;
@@ -193,12 +242,12 @@ const locked = fn => (P.lock = P.lock.then(fn, fn).catch(e => console.warn(e)));
 let pend = 0;
 function schedule() { // 缺什麼就講
   const ok = S.items.some(i => i.ready && (O.autoPick ? !i.weak || i.must : true)) || S.items.some(i => i.ready), need = []; if (!S.music) need.push($('mState').textContent.includes('讀取') || $('mState').textContent.includes('聽節拍') ? '音樂讀取中…' : '先放一首音樂'); if (!ok) need.push(loading ? '照片影片讀取中…' : '再放照片或影片');
-  $('need').textContent = need.join('，'); const can = !need.length && !!S.plan && !S.dirty && !loading && !S.busy; for (const id of ['bPlay', 'bDice', 'bOut', 'seek']) $(id).disabled = !can; $('bUndo').disabled = !can || !S.hist.length; $('bGo').hidden = !can || S.seePrev; $('bBig').hidden = !can || !audio.paused;
+  $('need').textContent = need.join('，'); const can = !need.length && !!S.plan && !S.dirty && !loading && !hard(); for (const id of ['bPlay', 'bDice', 'seek']) $(id).disabled = !can; $('bOut').disabled = !can || S.busy; $('bUndo').disabled = !can || !S.hist.length; $('bGo').hidden = !can || S.seePrev; $('bBig').hidden = !can || !audio.paused;
   if (!need.length && loading) $('pState').textContent = '素材讀取中…'; return !need.length;
 }
 function newPlan() { S.dirty = true; stopPlay(); schedule(); clearTimeout(pend); if (!loading) pend = setTimeout(build, 180); }
 async function build() {
-  if (loading || S.busy) return; if (!S.music || !S.items.some(i => i.ready)) { S.plan = null; S.dirty = false; $('tlWrap').hidden = true; schedule(); return; }
+  if (loading || hard()) return; if (!S.music || !S.items.some(i => i.ready)) { S.plan = null; S.dirty = false; $('tlWrap').hidden = true; schedule(); return; }
   S.items.forEach((it, i) => it.idx = i); const plan = makePlan(S.A, S.items, curOpt()); if (!plan) return; S.plan = plan; S.dirty = false; if (S.keep == null) S.shot = -1;
   const ready = S.items.filter(i => i.ready && !i.bad).length, n = plan.blocks.length, vs = S.items.filter(i => i.ready && i.type === 'video' && !plan.unused.includes(i.id)).reduce((a, i) => a + i.dur, 0); $('pState').textContent = `${n} 段` + (S.blocks ? '（自己調過）' : '');
   $('pInfo').textContent = `${S.A.dur.toFixed(1)} 秒、${n} 段` + (vs ? `（影片共 ${mmss(vs)} 分配進來）` : '') + (plan.unused.length ? `，${ready} 個素材裡有 ${plan.unused.length} 個沒用到（灰色的）` : `，${ready} 個素材全用上了`) + (plan.passes > 1 ? `。素材比較少，會重複出現約 ${plan.passes} 次` : plan.shortV ? '。影片總長比音樂短很多，有些會放慢再停住，多放幾個會更好看' : plan.longest > 12 ? `。素材比較少，最長的一段會播 ${plan.longest.toFixed(0)} 秒，多放幾個會更好看` : '') + '。';
@@ -214,25 +263,25 @@ function scene() {
   });
 }
 async function paint(t) { const sc = P.scene; if (!sc) return; const c = await sc.load(t); if (sc !== P.scene) return; sc.draw(t, c); }
-function refresh() { if (P.scene && S.plan) { P.scene.opt = curOpt(); P.scene.st = styleOf(O.style); P.stage.ovKey = ''; if (audio.paused) seekTo(O.end && document.activeElement?.closest?.('.op')?.textContent.startsWith('片尾') ? S.A.dur - 1.2 : document.activeElement?.type === 'text' ? 1.3 : P.t); } }
+function refresh() { txPanel(true); if (P.scene && S.plan) { P.scene.opt = curOpt(); P.scene.st = styleOf(O.style); P.stage.ovKey = ''; if (audio.paused) seekTo(O.end && document.activeElement?.closest?.('.op')?.textContent.startsWith('片尾') ? S.A.dur - 1.2 : document.activeElement?.type === 'text' ? 1.3 : P.t); } }
 const nextFrame = f => { let d = 0; const g = () => { if (!d) { d = 1; f(); } }; requestAnimationFrame(g); setTimeout(g, 60); };   // 有些瀏覽器視窗會停掉動畫更新，補一個計時器
 let seekN = 0; function seekTo(t) { P.t = t; ui(); const n = ++seekN; return locked(() => n === seekN && paint(t)); }
 function ui() { const D = S.A?.dur || 0; if (document.activeElement !== $('seek') || !audio.paused) $('seek').value = D ? P.t / D : 0; $('tm').textContent = `${mmss(P.t)} / ${mmss(D)}`; if (S.plan) { const i = blockOf(P.t), b = $('tl').children[i]; if (b && !b.classList.contains('now')) { $('tl').querySelector('.now')?.classList.remove('now'); b.classList.add('now'); if (!audio.paused) $('tl').scrollTo({ left: b.offsetLeft - $('tl').offsetLeft - 120 }); } } }
 function stopPlay() { if (!audio.paused) audio.pause(); $('bPlay').textContent = '▶ 播放'; }
 async function play() {
-  if (!P.scene || S.dirty || S.busy) return; if (P.t > S.A.dur - .1) P.t = 0; audio.currentTime = P.t; try { await audio.play(); } catch { return; } $('bPlay').textContent = '⏸ 暫停'; $('bBig').hidden = true; const sc = P.scene;
+  if (!P.scene || S.dirty || hard()) return; if (P.t > S.A.dur - .1) P.t = 0; audio.currentTime = P.t; try { await audio.play(); } catch { return; } $('bPlay').textContent = '⏸ 暫停'; $('bBig').hidden = true; const sc = P.scene;
   const step = () => locked(async () => { if (audio.paused || sc !== P.scene) return; P.t = Math.min(audio.currentTime, S.A.dur - .01); await paint(P.t); ui(); }).then(() => { if (!audio.paused && sc === P.scene) nextFrame(step); });
   step();
 }
 audio.onpause = () => { $('bPlay').textContent = '▶ 播放'; schedule(); }; audio.onended = () => { P.t = 0; ui(); schedule(); };
 $('bPlay').onclick = () => audio.paused ? play() : stopPlay(); $('bBig').onclick = play; $('stageBox').onclick = e => { if (e.target.tagName === 'CANVAS') audio.paused ? play() : stopPlay(); };
 $('seek').oninput = () => { if (!S.A) return; const t = +$('seek').value * S.A.dur; if (!audio.paused) audio.currentTime = t; else seekTo(t); };
-$('bDice').onclick = () => { if (S.busy) return; remember(); S.seed = 2 + Math.floor(Math.random() * 1e9); S.blocks = null; newPlan(); }; $('bUndo').onclick = () => { const h = !S.busy && S.hist.pop(); if (h) { S.seed = h.seed; S.blocks = h.blocks; newPlan(); } };
+$('bDice').onclick = () => { if (hard()) return; remember(); S.seed = 2 + Math.floor(Math.random() * 1e9); S.blocks = null; newPlan(); }; $('bUndo').onclick = () => { const h = !hard() && S.hist.pop(); if (h) { S.seed = h.seed; S.blocks = h.blocks; newPlan(); } };
 const blockOf = t => { const B = S.plan.blocks; for (let i = B.length - 1; i >= 0; i--) if (B[i].t0 <= t + .001) return i; return 0; };
 const itemOf = id => S.items.find(i => i.id === id);
 function remember() { S.hist.push({ seed: S.seed, blocks: S.blocks && S.blocks.map(b => ({ ...b })) }); if (S.hist.length > 40) S.hist.shift(); }
 /** 自己調整：先把目前的排法變成可以改的清單 */
-function editBlocks(fn) { if (S.busy || !S.plan || S.dirty) return; remember(); const l = S.plan.blocks.map(b => ({ ids: [...b.ids], len: b.t1 - b.t0 })); const at = fn(l); S.blocks = l; S.keep = at ?? S.shot; newPlan(); }
+function editBlocks(fn) { if (hard() || !S.plan || S.dirty) return; remember(); const l = S.plan.blocks.map(b => ({ ids: [...b.ids], len: b.t1 - b.t0 })); const at = fn(l); S.blocks = l; S.keep = at ?? S.shot; newPlan(); }
 const LMIN = .3;
 /** 第 i 塊改成從第 t 秒出現（長度不變，前後讓位） */
 function moveTo(i, t) { editBlocks(l => { const b = l.splice(i, 1)[0]; let k = 0, acc = 0, best = 1e9, pos = 0, at = 0; for (; k <= l.length; k++) { if (Math.abs(acc - t) < best) { best = Math.abs(acc - t); pos = k; at = acc; } if (k < l.length) acc += l[k].len; } l.splice(pos, 0, b); let d = t - at; const pv = l[pos - 1], nx = l[pos + 1]; if (pv && nx) { d = Math.max(LMIN - pv.len, Math.min(nx.len - LMIN, d)); if (pv.len + d >= LMIN && nx.len - d >= LMIN) { pv.len += d; nx.len -= d; } } return pos; }); }
@@ -241,15 +290,15 @@ function swapTo(i, j) { editBlocks(l => { const b = l.splice(i, 1)[0]; l.splice(
 function timeline() {
   $('tlWrap').hidden = false; let from = -1; if (S.keep != null) { S.shot = Math.min(S.keep, S.plan.blocks.length - 1); S.keep = null; }
   $('tl').replaceChildren(...S.plan.blocks.map((s, i) => {
-    const len = s.t1 - s.t0, it = itemOf(s.ids[0]), b = el('button', { title: `${mmss(s.t0)} 出現　${it?.file.name || ''}`, draggable: true, className: S.plan.shots[s.shot].drop ? 'drop1' : '', onclick: () => { if (S.busy) return; S.shot = S.shot === i ? -1 : i; shotBar(); if (!audio.paused) audio.currentTime = s.t0 + .02; else seekTo(Math.min(s.t1 - .02, s.t0 + Math.min(.4, len / 2))); } }, it?.thumb ? copyCanvas(it.thumb) : null, el('em', { textContent: s.t0 < 60 ? s.t0.toFixed(1) : mmss(s.t0) }), el('small', { textContent: len.toFixed(1) + ' 秒' }));
+    const len = s.t1 - s.t0, it = itemOf(s.ids[0]), b = el('button', { title: `${mmss(s.t0)} 出現　${it?.file.name || ''}`, draggable: true, className: S.plan.shots[s.shot].drop ? 'drop1' : '', onclick: () => { if (hard()) return; S.shot = S.shot === i ? -1 : i; shotBar(); if (!audio.paused) audio.currentTime = s.t0 + .02; else seekTo(Math.min(s.t1 - .02, s.t0 + Math.min(.4, len / 2))); } }, it?.thumb ? copyCanvas(it.thumb) : null, el('em', { textContent: s.t0 < 60 ? s.t0.toFixed(1) : mmss(s.t0) }), el('small', { textContent: len.toFixed(1) + ' 秒' }));
     b.style.width = Math.max(52, Math.min(170, len * 16 + 24)) + 'px';
-    b.ondragstart = e => { if (S.busy) return e.preventDefault(); from = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-tl', '1'); }; b.ondragover = e => { if (from >= 0) { e.preventDefault(); e.stopPropagation(); b.classList.add('over'); } }; b.ondragleave = () => b.classList.remove('over'); b.ondragend = () => { from = -1; }; b.ondrop = e => { if (from < 0) return; e.preventDefault(); e.stopPropagation(); b.classList.remove('over'); const f = from; from = -1; if (f !== i) swapTo(f, i); };
+    b.ondragstart = e => { if (hard()) return e.preventDefault(); from = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-tl', '1'); }; b.ondragover = e => { if (from >= 0) { e.preventDefault(); e.stopPropagation(); b.classList.add('over'); } }; b.ondragleave = () => b.classList.remove('over'); b.ondragend = () => { from = -1; }; b.ondrop = e => { if (from < 0) return; e.preventDefault(); e.stopPropagation(); b.classList.remove('over'); const f = from; from = -1; if (f !== i) swapTo(f, i); };
     return b;
   })); shotBar();
 }
 function shotBar() {
   [...$('tl').children].forEach((b, i) => b.classList.toggle('sel', i === S.shot)); const B = $('shotBar'), B0 = S.plan?.blocks, s = B0?.[S.shot], i = S.shot, n = B0?.length; if (!s) { B.hidden = true; return; } B.hidden = false;
-  const names = s.ids.map(id => itemOf(id)?.file.name).join('、'), bt = (t, f, dis) => el('button', { textContent: t, disabled: dis, onclick: () => { if (!S.busy) f(); } }), num = (v, f, dis) => el('input', { type: 'number', step: '0.5', min: '0', value: v.toFixed(1), disabled: !!dis, onchange: e => { const q = +e.target.value; if (q >= 0 && !S.busy) f(q); else e.target.value = v.toFixed(1); } });
+  const names = s.ids.map(id => itemOf(id)?.file.name).join('、'), bt = (t, f, dis) => el('button', { textContent: t, disabled: dis, onclick: () => { if (!hard()) f(); } }), num = (v, f, dis) => el('input', { type: 'number', step: '0.5', min: '0', value: v.toFixed(1), disabled: !!dis, onchange: e => { const q = +e.target.value; if (q >= 0 && !hard()) f(q); else e.target.value = v.toFixed(1); } });
   let li = 0; const its = S.items.filter(x => x.ready && !x.bad), where = new Map(); B0.forEach((b, k) => b.ids.forEach((id, c) => where.set(id, [k, c])));
   const pick = el('div', { className: 'pick' }, ...its.map(it => el('button', { title: it.file.name + (where.has(it.id) ? '（會和它對調）' : '（還沒用到）'), className: s.ids.includes(it.id) ? 'on' : '', onclick: () => { if (s.ids.includes(it.id)) return; editBlocks(l => { const old = l[i].ids[li % l[i].ids.length], w = where.get(it.id); l[i].ids[li % l[i].ids.length] = it.id; if (w && l[w[0]]) l[w[0]].ids[w[1]] = old; }); } }, copyCanvas(it.thumb))));
   B.replaceChildren(el('p', { textContent: `第 ${i + 1} 個：${names}` }),
@@ -283,7 +332,7 @@ async function exportVideo() {
   try {
     try { wl = await navigator.wakeLock?.request('screen'); } catch { }
     await P.lock; await new Promise(r => setTimeout(r, 30)); const [L, R] = await mixAudio(); if (S.cancel) throw new Error('停止');
-    LV.txt('正在做影片（請不要關掉這個網頁）'); LV.set(.05); const o = curOpt(), fonts = LU.fontIds(), dur = L.length / SR, base = O.q === '720' ? 6e6 : 12e6;
+    LV.txt('正在做影片（請不要關掉這個網頁）'); LV.set(.05); const o = curOpt(), fonts = [...new Set([...LU.fontIds(), ...(styleOf(O.style).tx ? [o.tf] : [])])], dur = L.length / SR, base = O.q === '720' ? 6e6 : 12e6;
     const slim = i => ({ id: i.id, type: i.type, file: i.file, img: i.img, name: i.file.name, w: i.w, h: i.h, dur: i.dur, t00: i.t00, focus: i.focus }), ids = new Set(S.plan.shots.flatMap(s => s.layers.map(l => l.id)));
     const plan = { dur, shots: S.plan.shots.map(s => ({ ...s, layers: s.layers.map(({ it, ...l }) => l) })) }; plan.shots[plan.shots.length - 1].t1 = dur;
     const r = await new Promise((ok, no) => {
@@ -309,7 +358,7 @@ $('ver').textContent = '自動剪片 v' + VERSION; addEventListener('resize', dr
 if (typeof VideoEncoder === 'undefined' || typeof OffscreenCanvas === 'undefined') { $('warn').hidden = false; $('warn').textContent = '這個瀏覽器太舊，不能在網頁裡做影片，請改用最新版 Chrome 或 Edge（iPhone 要 iOS 17 以上）。'; }
 else { try { const g = document.createElement('canvas').getContext('webgl'), x = g?.getExtension('WEBGL_debug_renderer_info'), n = x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; if (/swiftshader|basic render|llvmpipe/i.test(n)) { $('warn').hidden = false; $('warn').textContent = '這個瀏覽器的「圖形加速」沒開，做影片會慢很多。Chrome：右上角 ⋮ →設定→系統→打開「在可用時使用圖形加速功能」→重新啟動。'; } } catch { } }
 const LU = setupLyrics({
-  $, el, mmss, S, O, mem, LV, MOBILE, onChange: lock => { if (lock) { if (S.busy) stopPlay(); schedule(); if (!S.busy && S.dirty) newPlan(); } refresh(); },
+  $, el, mmss, S, O, mem, LV, MOBILE, onChange: lock => { if (lock) { if (hard()) stopPlay(); schedule(); if (!hard() && S.dirty) newPlan(); } refresh(); }, onCues: () => reChorus(),
   seek: t => { if (!S.cut || S.busy) return; const d = t - S.cut.a; if (d < 0 || d > S.A.dur) return; P.t = Math.max(0, d - .3); if (audio.paused) play(); else audio.currentTime = P.t; },
   mono16: async () => to16k(toMono(S.music.L, S.music.R)),
 });

@@ -1,11 +1,12 @@
 // 畫面引擎（WebGL2）：素材取景、轉場、節拍特效、調色、字幕。預覽、風格縮圖、出片共用
-import { TRANS, LOOK, PART, styleOf } from './styles.mjs?v=1.3';
-import { srcTime } from './plan.mjs?v=1.3';
-import { energyAt } from './beat.mjs?v=1.3';
+import { TRANS, LOOK, PART, styleOf } from './styles.mjs?v=1.4';
+import { srcTime } from './plan.mjs?v=1.4';
+import { energyAt } from './beat.mjs?v=1.4';
 
-import { VS, FS, VP, FT, FP } from './shaders.mjs?v=1.3';
-import { drawDeco, decoKey } from './deco.mjs?v=1.3';
-import { drawLyrics, drawTitle } from './text.mjs?v=1.3';
+import { VS, FS, VP, FT, FP } from './shaders.mjs?v=1.4';
+import { drawDeco, decoKey } from './deco.mjs?v=1.4';
+import { drawLyrics, drawTitle } from './text.mjs?v=1.4';
+import { fontOf, family, fontGen } from './fonts.mjs?v=1.4';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = x => 1 - (1 - clamp(x, 0, 1)) ** 3;
@@ -160,10 +161,10 @@ export class Scene {
     const showT = (o.title || o.sub) && t < TL, showE = o.end && t > D - EL && D > 3, dk = o.deco === false ? '' : decoKey(st.deco, t), L = o.lyrics;
     const live = !!L && L.style !== 'off' && !!L.cues?.some(c => t > c.s - 3.2 && t < c.e + 2.6);
     if (!showT && !showE && !dk && !live) { g.overlay(null); return; }
-    const key = `d${dk}|${o.title}|${st.id}`; if (!showT && !showE && !live && key === g.ovKey && this.oc) { g.overlay(this.oc, key); return; }
+    const key = `d${dk}|${JSON.stringify(o.tx || {})}|${o.tf}|${fontGen()}|${st.id}`; if (!showT && !showE && !live && key === g.ovKey && this.oc) { g.overlay(this.oc, key); return; }
     if (!this.oc || this.oc.width !== W || this.oc.height !== H) { this.oc = new OffscreenCanvas(W, H); this.ox = this.oc.getContext('2d'); this.dc = null; }
     const x = this.ox; x.clearRect(0, 0, W, H); let any = !!dk;
-    if (dk) { if (!this.dc || this.dkey !== key) { this.dc ||= new OffscreenCanvas(W, H); const y = this.dc.getContext('2d'); y.clearRect(0, 0, W, H); drawDeco(y, W, H, st.deco, t, o.title); this.dkey = key; } x.drawImage(this.dc, 0, 0); }
+    if (dk) { if (!this.dc || this.dkey !== key) { this.dc ||= new OffscreenCanvas(W, H); const y = this.dc.getContext('2d'); y.clearRect(0, 0, W, H); const F = fontOf(o.tf || 'black'); drawDeco(y, W, H, st.deco, t, o.tx || {}, { fam: family(F), w: F.w }, D); this.dkey = key; } x.drawImage(this.dc, 0, 0); }
     if (showT) { drawTitle(x, W, H, [[o.title, 1], [o.sub, .46]], t, TL, H * .5, o.tFont, st.id); any = true; }
     if (showE) { drawTitle(x, W, H, [[o.end, .8]], t - (D - EL), EL + .6, H * .5, o.tFont, st.id); any = true; }
     if (live && drawLyrics(x, W, H, t, L, beat)) any = true;

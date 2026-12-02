@@ -1,10 +1,11 @@
-// 剪輯風格。trans：[轉場, 比重]；drop：重拍點用的轉場；look 畫面效果、part 飄落粒子、deco 邊框裝飾、frame 照片外框
+// 剪輯風格。tx：可以改的文字 [代號, 說明, 預設]（@date 今天、@song 歌名、@artist 歌手）；tf 模板字型；lyr 套用的歌詞樣式（MV）
+// trans：[轉場, 比重]；drop：重拍點用的轉場；look 畫面效果、part 飄落粒子、deco 邊框裝飾、frame 照片外框
 // grade：sat 飽和、con 對比、temp 冷暖、fade 褪色、sh/hi 暗部亮部染色
 const G = o => ({ sat: 1, con: 1, temp: 0, fade: 0, bri: 0, sh: [0, 0, 0], hi: [0, 0, 0], ...o });
 export const LOOK = { comic: 1, sketch: 2, neon: 3, pixel: 4, duo: 5, mirror: 6, kaleido: 7, tri: 8, pop: 9, fisheye: 10, cctv: 11, water: 12, ink: 13, oil: 14, thermal: 15, prism: 16, led: 17, mini: 18, old: 19, soft: 20 };
 export const PART = { snow: 1, heart: 2, confetti: 3, bokeh: 4, sparkle: 5, rain: 6, petal: 7, ember: 8, bubble: 10, speed: 11, rays: 12 };
 export const TRANS = ['cut', 'fade', 'whip', 'zoom', 'spin', 'flash', 'black', 'glitch', 'leak', 'circle', 'blur', 'push', 'roll', 'doors', 'noise', 'strips', 'cube', 'flip', 'heart', 'star', 'ripple', 'pixel', 'clock', 'diag', 'swirl', 'tv', 'rays', 'tiles', 'stretch', 'bounce'];
-export const CATS = [['beat', '卡點炫酷'], ['love', '情感浪漫'], ['film', '電影質感'], ['retro', '復古懷舊'], ['vlog', 'Vlog 日常'], ['art', '藝術創意'], ['fest', '節慶主題']];
+export const CATS = [['beat', '卡點炫酷'], ['text', '文字模板'], ['mv', 'MV 歌詞'], ['love', '情感浪漫'], ['film', '電影質感'], ['retro', '復古懷舊'], ['vlog', 'Vlog 日常'], ['art', '藝術創意'], ['fest', '節慶主題']];
 const T = s => s.split(' ').map(x => { const [a, b] = x.split('*'); return [a, +b || 1]; });   // 'cut*4 whip' → [['cut',4],['whip',1]]
 const D = { pace: 1.2, td: .4, fx: {}, grade: G({}), kb: .08, grid: .1, ramp: 0, vig: .2, grain: 0 };
 const S = (cat, id, name, desc, trans, drop, o = {}) => ({ ...D, cat, id, name, desc, trans: T(trans), drop: drop.split(' '), ...o, grade: G(o.grade || {}) });
@@ -54,16 +55,16 @@ export const STYLES = [
   S('vlog', 'clean', '簡約乾淨', '只照節拍切換、不加特效', 'cut*8 fade', 'cut', { td: .35, kb: .06, grid: .12, vig: 0 }),
   S('vlog', 'jp', '日系清新', '低對比、偏青、透亮', 'fade*3 cut*4 push', 'fade', { pace: 1.6, td: .55, grade: { sat: .88, con: .9, bri: .06, fade: .04, temp: -.015, sh: [0, .015, .025] }, vig: 0, kb: .07, grid: .15 }),
   S('vlog', 'kr', '韓系奶油', '奶油暖白、柔光、慢節奏', 'fade*3 cut*3 blur', 'fade', { pace: 1.6, td: .6, look: 'soft', lookA: .28, grade: { sat: .9, con: .93, bri: .04, temp: .035, fade: .06, hi: [.02, .012, -.005] }, vig: .05, kb: .08, deco: 'round' }),
-  S('vlog', 'mag', '雜誌封面', '大標題、邊框排版', 'cut*3 push*3 diag*2', 'diag push', { pace: 1.4, td: .5, fx: { punch: .015 }, grade: { sat: 1.02, con: 1.1 }, vig: .25, deco: 'mag', grid: 0 }),
+  S('text', 'mag', '雜誌封面', '大標題、月號、條碼', 'cut*3 push*3 diag*2', 'diag push', { pace: 1.4, td: .5, fx: { punch: .015 }, grade: { sat: 1.02, con: 1.1 }, vig: .25, deco: 'mag', grid: 0, tf: 'black', tx: [['t', '大標題', '我的日常'], ['s', '右上小字', '特別企劃']] }),
   S('vlog', 'scrap', '手帳拼貼', '紙膠帶、手繪小物', 'push*3 bounce*2 cut*2 flip', 'bounce flip', { pace: 1.4, td: .55, fx: { punch: .015 }, grade: { sat: 1.02, con: .98, temp: .02, fade: .03 }, deco: 'scrap', frame: 2, grid: .2, vig: 0 }),
   S('vlog', 'card', '3D 相片', '照片立體浮起、慢慢轉動', 'flip*2 push*2 fade*2 cube', 'cube flip', { pace: 1.6, td: .6, fx: { punch: .015 }, grade: { sat: 1.06, con: 1.04 }, frame: 3, grid: 0, vig: .35 }),
   S('vlog', 'cube', '立體方塊', '3D 翻轉、方塊換頁', 'cube*4 flip*3 tiles', 'cube tiles', { pace: 1.4, td: .6, fx: { punch: .02 }, grade: { sat: 1.1, con: 1.06 }, vig: .2, grid: .15 }),
   S('vlog', 'food', '美食暖調', '鮮豔暖色、近拍推進', 'cut*4 zoom*2 circle', 'zoom circle', { pace: 1.2, td: .4, fx: { punch: .025 }, grade: { sat: 1.25, con: 1.08, temp: .05, bri: .02 }, kb: .16, vig: .3 }),
-  S('vlog', 'white', '留白相框', '白色相框、簡約質感', 'fade*3 cut*3 push', 'push', { pace: 1.5, td: .5, grade: { sat: .97, con: 1.02, fade: .02 }, vig: 0, deco: 'white', grid: .15 }),
+  S('text', 'white', '留白相框', '白色相框、簡約質感', 'fade*3 cut*3 push', 'push', { pace: 1.5, td: .5, grade: { sat: .97, con: 1.02, fade: .02 }, vig: 0, deco: 'white', grid: .15, tf: 'kai', tx: [['t', '下方文字', '生活紀錄']] }),
   // 藝術創意
   S('art', 'comic', '漫畫', '網點、描邊、色塊', 'cut*4 diag*2 bounce strips', 'flash diag', { pace: 1.1, td: .35, look: 'comic', lookA: 1, fx: { punch: .05 }, grade: { sat: 1.1 }, vig: 0, deco: 'comic' }),
   S('art', 'sketch', '鉛筆素描', '線稿、紙張質感', 'fade*3 noise*2 cut*2', 'noise', { pace: 1.6, td: .6, look: 'sketch', vig: .15 }),
-  S('art', 'ink', '水墨國風', '墨色暈染、宣紙', 'noise*4 fade*3 ripple', 'noise', { pace: 1.9, td: .9, look: 'ink', vig: .1, deco: 'seal', kb: .1 }),
+  S('art', 'ink', '水墨國風', '墨色暈染、宣紙', 'noise*4 fade*3 ripple', 'noise', { pace: 1.9, td: .9, look: 'ink', vig: .1, deco: 'seal', kb: .1, tf: 'song', tx: [['t', '印章字（2 個字）', '浮生']] }),
   S('art', 'oil', '油畫', '筆觸、濃郁色彩', 'fade*3 noise*2 cut', 'noise', { pace: 1.7, td: .7, look: 'oil', grade: { sat: 1.1, con: 1.05 }, vig: .3 }),
   S('art', 'pop', '普普四格', '四格重複、撞色', 'cut*5 tiles*2 flash', 'tiles flash', { pace: 1, td: .35, look: 'pop', fx: { punch: .03 }, vig: 0, grid: 0 }),
   S('art', 'kaleido', '萬花筒', '六角對稱、迷幻', 'swirl*3 spin*2 ripple fade', 'swirl spin', { pace: 1.3, td: .6, look: 'kaleido', fx: { punch: .05 }, grade: { sat: 1.3, con: 1.08 }, vig: .3 }),
@@ -79,5 +80,37 @@ export const STYLES = [
   S('fest', 'grad', '畢業青春', '紙花、陽光、光束', 'rays*2 push*2 fade*3 bounce', 'rays', { pace: 1.4, td: .55, part: 'confetti', partA: .55, fx: { punch: .02 }, grade: { sat: 1.1, bri: .03, temp: .03 }, glow: .25, vig: .1 }),
   S('fest', 'baby', '寶貝成長', '泡泡、奶油色、圓角框', 'circle*3 bounce*2 fade*3', 'circle', { pace: 1.6, td: .6, part: 'bubble', partA: .9, fx: { punch: .015 }, grade: { sat: 1.02, con: .95, bri: .04, temp: .03, fade: .04 }, deco: 'round', vig: 0 }),
   S('fest', 'party', '派對狂歡', '彩紙、霓虹色、閃光', 'cut*4 flash*2 spin tiles', 'spin flash', { pace: .9, td: .3, part: 'confetti', partA: .9, fx: { punch: .07, shake: .008, flash: .4, rgb: .004 }, grade: { sat: 1.3, con: 1.1, sh: [.04, -.01, .07] }, ramp: .5, vig: .3, leak: .25 }),
+  // 卡點（v1.4 加）
+  S('beat', 'flashw', '閃白卡點', '重拍閃白、俐落有力', 'flash*4 cut*5 zoom', 'flash', { pace: .8, td: .22, fx: { punch: .06, flash: .75, shake: .004 }, grade: { sat: 1.12, con: 1.1 }, ramp: .4, vig: .2 }),
+  S('beat', 'stutter', '抽幀快閃', '超快連切、一拍好幾張', 'cut*8 flash', 'flash zoom', { pace: .45, td: .15, fx: { punch: .07, shake: .01, rgb: .004, flash: .3 }, grade: { sat: 1.1, con: 1.12 }, grid: .1, ramp: .3, vig: .25 }),
+  S('beat', 'zoomin', '推近衝擊', '每拍往前推、放大衝擊', 'zoom*6 cut*2 stretch', 'zoom', { pace: .9, td: .3, fx: { punch: .1, shake: .006 }, grade: { sat: 1.1, con: 1.1 }, kb: .26, ramp: .5, vig: .3 }),
+  S('beat', 'kpop', '韓團舞台', '舞台光束、閃光、彩光', 'cut*4 flash*2 zoom*2 tiles', 'flash zoom', { pace: .8, td: .26, part: 'rays', partA: .5, fx: { punch: .06, flash: .5, rgb: .004 }, grade: { sat: 1.25, con: 1.12, sh: [.05, -.01, .09] }, leak: .25, glow: .3, vig: .45 }),
+  // 文字模板（文字和字型都可以改）
+  S('text', 'daily', '我的日常', '手寫大標題、小太陽、日期', 'fade*3 push*3 cut*2', 'push fade', { pace: 1.4, td: .5, grade: { sat: .95, con: .95, bri: .04, fade: .03, temp: .02 }, vig: 0, kb: .07, grid: .15, deco: 'daily', tf: 'yozai', tx: [['t', '大標題', '我的日常'], ['s', '英文小字', 'MY DAILY LIFE'], ['d', '日期', '@date']] }),
+  S('text', 'weekend', '週末碎片', '貼紙大字、標籤、活潑', 'bounce*3 push*2 cut*3 circle', 'bounce circle', { pace: 1.1, td: .4, fx: { punch: .03 }, grade: { sat: 1.12, bri: .03, con: 1.03 }, vig: 0, grid: .25, deco: 'weekend', tf: 'popg', tx: [['t', '大標題', '週末碎片'], ['s', '標籤', 'WEEKEND']] }),
+  S('text', 'happy', '今日份快樂', '對話框貼紙、粉嫩愛心', 'circle*3 bounce*2 fade*2', 'circle', { pace: 1.3, td: .5, part: 'heart', partA: .4, grade: { sat: 1.05, con: .96, bri: .04, hi: [.03, 0, .015] }, vig: 0, deco: 'happy', tf: 'fen', tx: [['t', '對話框文字', '今日份快樂'], ['s', '上面小字', 'TODAY']] }),
+  S('text', 'travel', '旅行日記', '地點、日期、飛機航線', 'push*3 whip*2 fade*2 cut', 'whip push', { pace: 1.3, td: .45, fx: { punch: .02 }, grade: { sat: 1.08, con: 1.04, temp: .02 }, kb: .1, vig: .15, deco: 'travel', tf: 'kai', tx: [['t', '大標題', '旅行日記'], ['loc', '地點', '台灣・某個好地方'], ['d', '日期', '@date']] }),
+  S('text', 'note', '手帳便條', '橫線便條紙、手寫一句話', 'fade*3 push*2 flip', 'flip push', { pace: 1.6, td: .55, grade: { sat: .98, con: .97, temp: .03, fade: .03 }, vig: 0, kb: .08, deco: 'note', tf: 'jason5', tx: [['t', '手寫內容', '今天也是很棒的一天'], ['d', '日期', '@date']] }),
+  S('text', 'vday', 'VLOG 第幾天', '超大空心字、天數標籤', 'cut*4 zoom*2 whip*2', 'zoom whip', { pace: 1, td: .35, fx: { punch: .04, shake: .004 }, grade: { sat: 1.1, con: 1.08 }, vig: .15, grid: .2, deco: 'vday', tf: 'mantou', tx: [['t', '大字', 'VLOG'], ['s', '小標', 'DAY 01']] }),
+  S('text', 'news', '新聞快報', '標題條、跑馬燈、LIVE', 'cut*5 push*2 strips', 'strips flash', { pace: 1.1, td: .3, fx: { punch: .02 }, grade: { sat: 1.05, con: 1.08 }, vig: .1, deco: 'news', tf: 'black', tx: [['tag', '紅色標籤', '快訊'], ['t', '標題', '今天發生了一件好事'], ['s', '跑馬燈', '記者在現場為您帶來最新消息，請持續鎖定']] }),
+  S('text', 'cal', '日曆日記', '撕頁日曆、今日一句', 'fade*3 push*3 cut*2', 'push', { pace: 1.4, td: .5, grade: { sat: 1, con: 1, bri: .02 }, vig: 0, deco: 'cal', tf: 'black', tx: [['d', '日期（年.月.日）', '@date'], ['t', '今日一句', '好好生活']] }),
+  S('text', 'post', '社群貼文', '頭像、帳號、按讚、留言', 'push*4 cut*3 fade', 'push', { pace: 1.3, td: .4, grade: { sat: 1.05, con: 1.02 }, vig: 0, grid: 0, deco: 'post', tf: 'black', tx: [['t', '帳號名稱', 'my.daily'], ['s', '按讚數', '2,026 個讚'], ['c', '貼文內容', '記錄生活的每一天']] }),
+  S('text', 'ticket', '回憶車票', '車票、起訖站、條碼', 'push*3 roll*2 fade*2', 'roll push', { pace: 1.4, td: .5, grade: { sat: .95, con: 1.02, temp: .04, fade: .04 }, vig: .25, grain: .03, deco: 'ticket', tf: 'kai', tx: [['t', '車次', '回憶號'], ['a', '出發站', '現在'], ['b', '抵達站', '永遠'], ['d', '日期', '@date']] }),
+  // MV 歌詞（選了會套用歌詞樣式和字型，第 4 步可以再改）
+  S('mv', 'mvcine', '電影 MV', '寬銀幕、字幕在下、慢慢推進', 'fade*4 black*2 cut*2', 'black fade', { pace: 2, td: .8, grade: { sat: .9, con: 1.12, sh: [-.03, .01, .04], hi: [.04, .012, -.035] }, kb: .1, grid: 0, vig: .45, grain: .03, bars: 1, deco: 'mvtitle', tf: 'song', tx: [['t', '歌名', '@song'], ['s', '歌手', '@artist']], lyr: { ly: 'sub', font: 'song', pos: 'bottom', size: .9, col: '#ffffff', hi: '#ffd27a' } }),
+  S('mv', 'mvktv', 'KTV 伴唱', '逐字變色、左上歌名', 'fade*3 cut*4 push', 'fade', { pace: 1.6, td: .6, grade: { sat: 1.05, con: 1.03 }, vig: .2, kb: .08, deco: 'ktvbox', tf: 'round', tx: [['t', '歌名', '@song'], ['s', '歌手', '@artist']], lyr: { ly: 'ktv', font: 'round', pos: 'bottom', size: 1, col: '#ffffff', hi: '#38b6ff' } }),
+  S('mv', 'mvplayer', '音樂播放器', '播放器卡片、進度條跟著走', 'fade*3 push*3 cut*2', 'push', { pace: 1.5, td: .5, grade: { sat: 1.02, con: 1.02 }, vig: .15, kb: .08, deco: 'player', tf: 'black', tx: [['t', '歌名', '@song'], ['s', '歌手', '@artist']], lyr: { ly: 'sub', font: 'black', pos: 'mid', size: .9, col: '#ffffff', hi: '#ffffff' } }),
+  S('mv', 'mvhand', '手寫情歌', '手寫歌詞柔光飄入、花瓣', 'fade*4 blur*2 leak', 'leak fade', { pace: 2, td: .85, part: 'petal', partA: .6, grade: { sat: .95, con: .95, temp: .06, fade: .05, hi: [.03, .015, -.02] }, kb: .12, vig: .3, grain: .02, leak: .2, glow: .25, lyr: { ly: 'soft', font: 'jason5', pos: 'mid', size: 1.1, col: '#fff8ec', hi: '#ffb36b' } }),
+  S('mv', 'mvneon', '霓虹夜 MV', '霓虹發光字、夜店色', 'cut*3 zoom*2 glitch fade', 'zoom flash', { pace: 1.1, td: .35, look: 'neon', lookA: .35, part: 'sparkle', partA: .4, fx: { punch: .04, rgb: .003, flash: .2 }, grade: { sat: 1.2, con: 1.08, sh: [.05, -.02, .1] }, vig: .5, glow: .3, lyr: { ly: 'neon', font: 'black', pos: 'mid', size: 1.1, col: '#ffffff', hi: '#ff3fd8' } }),
+  S('mv', 'mvbig', '大字卡點 MV', '歌詞超大字跟著節拍跳', 'cut*5 zoom*2 whip flash', 'zoom flash', { pace: .9, td: .28, fx: { punch: .06, shake: .008, flash: .35 }, grade: { sat: 1.1, con: 1.12 }, ramp: .5, vig: .35, lyr: { ly: 'big', font: 'mantou', pos: 'mid', size: 1, col: '#ffffff', hi: '#d4ff3a' } }),
+  S('mv', 'mvroll', '滾動歌詞', '三行歌詞捲動、背景柔焦', 'fade*4 blur*3', 'blur', { pace: 2.2, td: 1, look: 'soft', lookA: .55, grade: { sat: .9, con: .92, bri: -.06 }, kb: .12, vig: .55, lyr: { ly: 'roll', font: 'black', pos: 'mid', size: 1, col: '#d9dde3', hi: '#ffffff' } }),
+  S('mv', 'mvancient', '古風 MV', '直排詩句、水墨淡彩、印章', 'noise*3 fade*3 ripple', 'noise', { pace: 2, td: .9, look: 'ink', lookA: .45, grade: { sat: .8, con: 1, fade: .05 }, vig: .25, kb: .1, deco: 'seal', tf: 'song', tx: [['t', '印章字（2 個字）', '浮生']], lyr: { ly: 'vert', font: 'kai', pos: 'bottom', size: 1, col: '#fdf7ea', hi: '#e0b060' } }),
+  S('mv', 'mvmemo', '黑白回憶 MV', '黑白膠片、打字機歌詞', 'fade*3 black*2 cut*2', 'black', { pace: 1.9, td: .75, look: 'old', lookA: .6, grade: { sat: 0, con: 1.12 }, vig: .7, grain: .07, kb: .08, grid: 0, lyr: { ly: 'type', font: 'song', pos: 'bottom', size: .9, col: '#f2efe6', hi: '#ffffff' } }),
+  S('mv', 'mvbox', '色塊字幕 MV', '明亮清爽、色塊字幕', 'push*3 cut*3 circle*2', 'circle', { pace: 1.2, td: .45, fx: { punch: .025 }, grade: { sat: 1.1, bri: .03, con: 1.02 }, vig: .05, grid: .2, lyr: { ly: 'box', font: 'black', pos: 'bottom', size: .9, col: '#ffffff', hi: '#ffde3b' } }),
+  S('mv', 'mvpop', '逐字彈跳 MV', '歌詞一個字一個字彈出', 'cut*4 bounce*2 zoom', 'bounce zoom', { pace: 1, td: .35, part: 'confetti', partA: .25, fx: { punch: .04 }, grade: { sat: 1.18, con: 1.04, bri: .02 }, vig: .1, lyr: { ly: 'pop', font: 'popg', pos: 'bottom', size: 1.1, col: '#ffffff', hi: '#ff4f7b' } }),
+  // 其他（v1.4 加）
+  S('love', 'memory', '回憶殺', '褪色慢速、漏光、懷念', 'fade*4 blur*2 leak*2', 'leak', { pace: 2.2, td: .95, look: 'soft', lookA: .35, grade: { sat: .55, con: .95, fade: .1, temp: .05 }, kb: .12, vig: .5, grain: .05, leak: .3, ramp: .3 }),
+  S('vlog', 'summer', '夏日汽水', '透亮青藍、氣泡、清涼', 'circle*3 push*3 cut*2 ripple', 'circle ripple', { pace: 1.2, td: .45, part: 'bubble', partA: .6, fx: { punch: .025 }, grade: { sat: 1.12, con: 1, bri: .05, temp: -.04, sh: [0, .02, .04] }, glow: .2, vig: 0, grid: .25 }),
+  S('film', 'night', '城市夜景', '霓虹散景、藍紫夜色', 'fade*3 cut*3 blur leak', 'leak blur', { pace: 1.5, td: .6, part: 'bokeh', partA: .7, grade: { sat: 1.15, con: 1.1, temp: -.03, bri: -.02, sh: [.03, 0, .08], hi: [.05, .01, .03] }, glow: .35, vig: .5, grain: .02 }),
 ];
 export const styleOf = id => STYLES.find(s => s.id === id) || STYLES[0];

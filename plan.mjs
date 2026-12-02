@@ -1,6 +1,6 @@
 // 排剪輯：依節拍和能量決定在哪裡切、放哪個素材、怎麼轉場
-import { styleOf } from './styles.mjs?v=1.3';
-import { energyAt } from './beat.mjs?v=1.3';
+import { styleOf } from './styles.mjs?v=1.4';
+import { energyAt } from './beat.mjs?v=1.4';
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const pickW = (r, list) => { let s = list.reduce((a, x) => a + x[1], 0) * r(); for (const x of list) if ((s -= x[1]) < 0) return x[0]; return list[list.length - 1][0]; };

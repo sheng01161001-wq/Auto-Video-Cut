@@ -38,3 +38,5 @@ h3{font-size:15px;margin:18px 0 8px}textarea{width:100%;font:inherit;font-size:1
 footer{text-align:center;color:var(--dm);font-size:13px;padding:8px 16px}
 @media(max-width:980px){main{grid-template-columns:minmax(0,1fr);padding:12px}.right{position:static}#styles{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:118px;overflow-x:auto;padding-bottom:6px;max-height:none}#lyStyles{grid-template-columns:repeat(3,minmax(0,1fr))}.pc{display:none}#grid{max-height:330px}header{padding:12px}section{padding:14px}#stageBox canvas{max-height:60vh}}
 @media(prefers-reduced-motion:reduce){#lvDot{animation:none}}
+
+#txBox{margin-top:14px;padding:12px 14px;border:1px solid var(--ac);border-radius:var(--r);background:var(--pn2)}#txBox h3{margin:0 0 8px;color:var(--ac)}#txBox input[type=text]{flex:1;min-width:0}#txBox select{max-width:100%}#lyPick select{max-width:44%;min-width:0}

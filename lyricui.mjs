@@ -1,18 +1,51 @@
 // 歌詞與字型的畫面：貼歌詞、聽歌對時間、逐句修改、歌詞樣式、字型挑選
-import * as LY from './lyrics.mjs?v=1.3';
-import { LYR, drawLyrics, loadFonts } from './text.mjs?v=1.3';
-import { GROUPS, allFonts, fontOf, addMine, delMine, loadMine } from './fonts.mjs?v=1.3';
+import * as LY from './lyrics.mjs?v=1.4';
+import { LYR, drawLyrics, loadFonts } from './text.mjs?v=1.4';
+import { GROUPS, allFonts, fontOf, addMine, delMine, loadMine } from './fonts.mjs?v=1.4';
+import { normLine } from './chorus.mjs?v=1.4';
 
-export function setupLyrics({ $, el, mmss, S, O, mem, LV, MOBILE, onChange, seek, mono16 }) {
+const CHORUS = /chorus|副歌|hook|refrain|高潮/i;
+const clean = s => (s || '').replace(/_+/g, ' ').replace(/\(\d+\)|（\d+）|\[[^\]]*\]|【[^】]*】/g, '').replace(/\s*[-－]\s*(official|mv|lyrics?|audio|video).*$/i, '').replace(/\s+/g, ' ').trim();
+/** 網路歌詞庫（lrclib.net，免費、不用帳號）：只送歌名和歌手，長度差 3 秒內才算同一首 */
+async function netLyrics(title, artist, dur) {
+  let t = clean(title), a = clean(artist); if (!a && / - /.test(t)) { const [x, y] = t.split(' - '); a = x.trim(); t = y.trim(); } if (!t) return null;
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 9000);
+  try {
+    for (const q of a ? [{ track_name: t, artist_name: a }, { q: t }] : [{ q: t }]) {
+      const r = await fetch('https://lrclib.net/api/search?' + new URLSearchParams(q), { signal: ctl.signal }); if (!r.ok) continue; const L = await r.json();
+      const fit = (Array.isArray(L) ? L : []).filter(x => x && !x.instrumental && Math.abs((x.duration || 0) - dur) < 3 && (x.syncedLyrics || x.plainLyrics));
+      fit.sort((p, z) => (!!z.syncedLyrics - !!p.syncedLyrics) || Math.abs(p.duration - dur) - Math.abs(z.duration - dur));
+      if (fit[0]) return { synced: fit[0].syncedLyrics || '', plain: fit[0].plainLyrics || '' };
+    }
+    return null;
+  } finally { clearTimeout(tm); }
+}
+
+export function setupLyrics({ $, el, mmss, S, O, mem, LV, MOBILE, onChange, onCues = () => { }, seek, mono16 }) {
   const Y = S.ly = { cues: [], from: '', used: '' }; let target = 'lFont', group = 'all', tok = 0;
   const key = () => S.music ? `ly.${S.music.name}.${Math.round(S.music.dur)}` : '';
   const save = () => { const k = key(); if (k && Y.cues.length) { const l = mem.get('lyKeys', []).filter(x => x !== k); l.push(k); while (l.length > 15) mem.del(l.shift()); mem.set('lyKeys', l); } if (k && Y.cues.length) mem.set(k, { text: $('lyText').value, cues: Y.cues, from: Y.from }); };
   const say = (t, bad) => { $('lyMsg').textContent = t; $('lyMsg').classList.toggle('bad', !!bad); };
   const lines = () => LY.parseLyrics($('lyText').value).map(l => l.text);
   const tell = () => { const n = Y.cues.length, weak = Y.cues.filter(c => c.ratio < .5).length; $('lyState').textContent = n ? `${n} 句` : '沒有'; if (n) say(`有 ${n} 句歌詞` + (Y.from === 'spread' ? '，時間是平均分的，不準，建議按「聽歌對時間」。' : weak ? `，紅底的 ${weak} 句沒把握，點 ▶ 聽一下再改。` : '。') + (O.ly === 'off' ? '目前歌詞樣式選「不放歌詞」。' : ''), weak > n / 2); };
-  function set(cues, from) { Y.cues = cues; Y.from = from; if (cues.length && O.ly === 'off') { O.ly = 'ktv'; mem.set('opt', O); } save(); list(); tell(); styles(); onChange(); }
+  function set(cues, from) { Y.cues = cues; Y.from = from; if (cues.length && O.ly === 'off') { O.ly = 'ktv'; mem.set('opt', O); } save(); list(); tell(); styles(); onCues(); onChange(); }
   /** 換歌：有存過的就帶回來 */
-  function newMusic() { const k = key(), o = k && mem.get(k, null), fresh = Y.fresh; Y.fresh = false; if (Y.pend) { const p = Y.pend; Y.pend = null; set(p, 'file'); } else if (o?.cues?.length && !fresh) { $('lyText').value = o.text || ''; set(o.cues, o.from); say(`用上次做好的歌詞（${o.cues.length} 句）。`); } else { if (Y.cues.length && !fresh) $('lyText').value = ''; Y.cues = []; list(); $('lyState').textContent = '沒有'; say(lines().length ? '歌詞貼好了，按「聽歌對時間」。' : '貼上歌詞或選歌詞檔，再按「聽歌對時間」；沒有歌詞也可以直接聽。'); onChange(); } }
+  function newMusic() { const k = key(), o = k && mem.get(k, null), fresh = Y.fresh; Y.fresh = false; if (Y.pend) { const p = Y.pend; Y.pend = null; set(p, 'file'); } else if (o?.cues?.length && !fresh) { $('lyText').value = o.text || ''; set(o.cues, o.from); say(`用上次做好的歌詞（${o.cues.length} 句）。`); } else { if (Y.cues.length && !fresh) $('lyText').value = ''; Y.cues = []; list(); $('lyState').textContent = '沒有'; say(lines().length ? '歌詞貼好了，按「聽歌對時間」。' : '貼上歌詞或選歌詞檔，再按「聽歌對時間」；沒有歌詞也可以直接聽。'); onCues(); onChange(); auto(); } }
+  /** 放音樂就自動帶歌詞：檔案裡的歌詞 → 網路歌詞庫 → 聽歌辨識 */
+  let aTok = 0;
+  async function auto() {
+    const my = ++aTok, m = S.music; if (!m || !O.lyAuto) return; const ok = () => my === aTok && S.music === m && !Y.cues.length, tg = m.tags || {}; let synced = null, plain = '', from = '';
+    if (!lines().length) {
+      if (tg.lyrics) { from = '音樂檔裡的歌詞'; if (LY.isLrc(tg.lyrics) || LY.isSrt(tg.lyrics)) synced = LY.finish(LY.fromFile(tg.lyrics)); else plain = tg.lyrics; }
+      if (!synced?.length && !plain && O.lyNet) { say('正在網路歌詞庫找這首歌的歌詞…'); const r = await netLyrics(tg.title || m.name, tg.artist, m.dur).catch(() => null); if (!ok()) return; if (r?.synced) { synced = LY.finish(LY.fromFile(r.synced)); from = '網路歌詞庫'; } else if (r?.plain) { plain = r.plain; from = '網路歌詞庫'; } }
+      if (!ok()) return;
+      if (synced?.length) { $('lyText').value = synced.map(c => c.text).join('\n'); set(synced, 'file'); say(`自動帶入歌詞（${from}，${synced.length} 句，時間已經對好）。不對可以按「清掉歌詞」。`); return; }
+      if (plain) $('lyText').value = plain.trim();
+    }
+    if (!ok()) return; const pre = plain ? `找到歌詞（${from}），` : lines().length ? '' : '沒找到現成的歌詞，';
+    if (!S.busy && (!MOBILE || mem.get('asrOk', 0))) { say(pre + '自動聽歌對時間…'); listen(); }
+    else say(pre + '按「🎧 聽歌對時間」就會自動辨識歌詞（手機第一次要下載約 220 MB，建議連 Wi-Fi）。');
+  }
   async function file(f) {
     try {
       const t = await LY.readText(f);
@@ -21,16 +54,16 @@ export function setupLyrics({ $, el, mmss, S, O, mem, LV, MOBILE, onChange, seek
     } catch (e) { say(/[一-鿿]/.test(e.message) ? e.message : '這個歌詞檔讀不到', true); }
   }
   async function listen() {
-    if (S.busy) return; if (!S.music) return say('先放一首音樂', true); S.busy = true; S.cancel = false; let kill; onChange(true);
+    if (S.busy) return; if (!S.music) return say('先放一首音樂', true); S.busy = S.lyBusy = true; S.cancel = false; let kill; onChange(true);
     LV.on('準備聽歌', () => { S.cancel = true; LV.txt('正在停止…'); kill?.(); });
     const my = ++tok; try {
       await new Promise(r => setTimeout(r, 30)); const y = await mono16(); if (S.cancel) throw new LY.Stop('停止');
       const c = await LY.listen(y, lines(), $('lyLang').value, MOBILE, { prog: (t, p) => { LV.txt(t); LV.set(p); }, alive: () => LV.ping(), note: t => say(t), stopped: () => S.cancel, onKill: f => { kill = f; } });
-      if (my !== tok) return; if (!c.length) throw new Error('沒有聽到歌詞，這首可能是純音樂'); if (!lines().length) $('lyText').value = c.map(q => q.text).join('\n'); S.busy = false; set(c, 'asr');
+      if (my !== tok) return; if (!c.length) throw new Error('沒有聽到歌詞，這首可能是純音樂'); if (!lines().length) $('lyText').value = c.map(q => q.text).join('\n'); S.busy = S.lyBusy = false; mem.set('asrOk', 1); set(c, 'asr');
     } catch (e) { if (!(e instanceof LY.Stop)) say('沒有做成功：' + (/[一-鿿]/.test(e.message) ? e.message : '語音辨識中途出錯，關掉其他吃顯示卡的程式再試（' + e.message + '）'), true); }
-    finally { LV.off(); S.busy = false; onChange(true); }
+    finally { LV.off(); S.busy = S.lyBusy = false; onChange(true); }
   }
-  const edit = () => { Y.cues.sort((a, b) => a.s - b.s); save(); list(); onChange(); };
+  const edit = () => { Y.cues.sort((a, b) => a.s - b.s); save(); list(); onCues(); onChange(); };
   function list() {
     const B = $('lyList'); B.hidden = !Y.cues.length; $('lyTools').hidden = !Y.cues.length; $('lyDet').hidden = !Y.cues.length;
     B.replaceChildren(...Y.cues.map((c, i) => el('div', { className: 'lr' + (c.ratio < .5 ? ' weak' : '') },
@@ -39,7 +72,7 @@ export function setupLyrics({ $, el, mmss, S, O, mem, LV, MOBILE, onChange, seek
       el('input', { type: 'text', value: c.text, title: '歌詞', onchange: e => { const t = e.target.value.trim(); if (!t) Y.cues.splice(i, 1); else if (t !== c.text) { c.text = t; if ([...t].length !== c.ct?.length) c.ct = undefined; c.ratio = 1; } edit(); } }),
       el('button', { textContent: '✕', title: '刪掉這句', onclick: () => { Y.cues.splice(i, 1); edit(); tell(); } }))));
   }
-  const shift = d => { for (const c of Y.cues) { c.s = Math.max(0, c.s + d); c.e = Math.max(c.s + .3, c.e + d); if (c.ct) c.ct = c.ct.map(q => Math.max(0, q + d)); } save(); list(); onChange(); };
+  const shift = d => { for (const c of Y.cues) { c.s = Math.max(0, c.s + d); c.e = Math.max(c.s + .3, c.e + d); if (c.ct) c.ct = c.ct.map(q => Math.max(0, q + d)); } save(); list(); onCues(); onChange(); };
   /* 樣式小圖 */
   let raf = 0, last = 0; const tiles = [];
   function styles() {
@@ -73,10 +106,13 @@ export function setupLyrics({ $, el, mmss, S, O, mem, LV, MOBILE, onChange, seek
   $('fLyric').onchange = e => { if (e.target.files[0] && !S.busy) file(e.target.files[0]); e.target.value = ''; };
   $('bListen').onclick = listen; $('bSpread').onclick = () => { if (S.busy) return; if (!S.music) return say('先放一首音樂', true); const l = lines(); if (!l.length) return say('先貼上歌詞', true); set(LY.finish(LY.spread(l, S.music.dur)), 'spread'); };
   $('lyText').oninput = () => { if (Y.cues.length && lines().join('\n') !== Y.cues.map(c => c.text).join('\n')) say('歌詞改過了，按「聽歌對時間」重新對。'); };
-  $('lyEarly').onclick = () => { if (!S.busy) shift(-.1); }; $('lyLate').onclick = () => { if (!S.busy) shift(.1); }; $('lyClear').onclick = () => { if (S.busy || !confirm('把歌詞全部清掉？')) return; Y.cues = []; $('lyText').value = ''; const k = key(); if (k) mem.set(k, null); list(); tell(); say('歌詞清掉了。'); onChange(); };
+  $('lyEarly').onclick = () => { if (!S.busy) shift(-.1); }; $('lyLate').onclick = () => { if (!S.busy) shift(.1); }; $('lyClear').onclick = () => { if (S.busy || !confirm('把歌詞全部清掉？')) return; Y.cues = []; $('lyText').value = ''; const k = key(); if (k) mem.set(k, null); list(); tell(); say('歌詞清掉了。'); onCues(); onChange(); };
   $('lySrt').onclick = () => { const u = URL.createObjectURL(new Blob(['﻿' + LY.makeSrt(Y.cues)], { type: 'text/plain' })), a = el('a', { href: u, download: (S.music?.name || '歌詞') + '.srt' }); a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); };
   loadMine().then(async () => { fonts(); await use(); onChange(); }).catch(() => { }); fonts(); look(); styles(); newMusic();
   /** 給畫面用：換成這一段的時間 */
   const forSpan = (a, dur) => O.ly === 'off' || !Y.cues.length ? null : { style: O.ly, font: O.lFont, color: O.lCol, hi: O.lHi, pos: O.lPos, size: O.lSize, cues: Y.cues.filter(c => c.e > a && c.s < a + dur).map(c => ({ s: c.s - a, e: c.e - a, text: c.text, ct: c.ct?.map(q => q - a) })) };
-  return { newMusic, file, forSpan, use, fontIds: () => [...new Set([O.ly !== 'off' && Y.cues.length ? O.lFont : null, O.title || O.sub || O.end ? O.tFont : null].filter(Boolean))] };
+  const chorusMarks = () => new Set(LY.parseLyrics($('lyText').value).filter(l => CHORUS.test(l.section)).map(l => normLine(l.text)));
+  /** MV 模板換了歌詞樣式 → 畫面跟著更新 */
+  const sync = () => { styles(); fonts(); look(); tell(); use().catch(() => { }).then(() => onChange()); };
+  return { newMusic, file, forSpan, use, chorusMarks, sync, fontIds: () => [...new Set([O.ly !== 'off' && Y.cues.length ? O.lFont : null, O.title || O.sub || O.end ? O.tFont : null].filter(Boolean))] };
 }

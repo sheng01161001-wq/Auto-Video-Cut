@@ -1,5 +1,5 @@
 // 歌詞樣式、片頭片尾字：畫在透明圖層上
-import { fontOf, css, loadKtvFonts } from './fonts.mjs?v=1.3';
+import { fontOf, css, loadKtvFonts, bumpFont } from './fonts.mjs?v=1.4';
 
 export const LYR = [
   ['off', '不放歌詞'], ['sub', '淡入字幕'], ['ktv', '逐字變色'], ['two', '兩行輪唱'], ['pop', '逐字彈跳'], ['type', '打字機'], ['big', '大字卡點'], ['roll', '滾動三行'], ['neon', '霓虹發光'], ['box', '色塊字幕'], ['outline', '空心描邊'], ['soft', '柔光飄入'], ['wave', '波浪起伏'], ['glitch', '故障抖動'], ['vert', '直排詩句'],
@@ -9,7 +9,7 @@ const back = x => { x = clamp(x); const c = 1.9; return 1 + (c + 1) * (x - 1) **
 let handP;
 /** 載入用到的字型（原本的手寫字要兩個檔） */
 export async function loadFonts(base, ids) {
-  if (ids.includes('hand')) await (handP ||= Promise.all([['MV Zen', 'ZenKurenaido-Regular'], ['MV Jason', 'JasonHandwriting2']].map(async ([n, f]) => { const ff = new FontFace(n, `url(${new URL(`fonts/${f}.woff2`, base)})`); await ff.load(); (self.fonts || document.fonts).add(ff); })).catch(e => { handP = null; throw new Error('手寫字型下載失敗，請確認網路再試一次'); }));
+  if (ids.includes('hand')) await (handP ||= Promise.all([['MV Zen', 'ZenKurenaido-Regular'], ['MV Jason', 'JasonHandwriting2']].map(async ([n, f]) => { const ff = new FontFace(n, `url(${new URL(`fonts/${f}.woff2`, base)})`); await ff.load(); (self.fonts || document.fonts).add(ff); bumpFont(); })).catch(e => { handP = null; throw new Error('手寫字型下載失敗，請確認網路再試一次'); }));
   await loadKtvFonts(base, ids);
 }
 /** 每個字開始唱的時間 */

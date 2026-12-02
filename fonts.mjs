@@ -42,13 +42,14 @@ export const fontOf = id => allFonts().find(x => x.id === id) || FONTS[0];
 export const family = x => x.file || x.mine ? `"KTV ${x.id}",${x.fb && x.fb !== x.id ? `"KTV ${x.fb}",` : ''}"Microsoft JhengHei","PingFang TC",sans-serif` : BASE;
 export const css = (x, size) => `${x.w} ${size}px ${family(x)}`;
 const loaded = new Map();
+let GEN = 0; export const fontGen = () => GEN; export const bumpFont = () => { GEN++; };   // 字型載好了 → 畫面上快取的字要重畫
 /** 只載入用到的字型（一套約 1～3 MB） */
 export async function loadKtvFonts(base, ids) {
   await loadMine();
   return Promise.all([...new Set(ids.map(fontOf).flatMap(x => x.miss > 0 || x.mine ? [x, fontOf(x.fb)] : [x]))].filter(x => x.file || x.mine).map(x => {
     if (!loaded.has(x.id)) loaded.set(x.id, (async () => {
       const src = x.mine ? await (await store('readonly', s => s.get('font.' + x.id))).arrayBuffer() : `url(${new URL(`fonts/${x.file}.woff2`, base)})`;
-      const ff = new FontFace('KTV ' + x.id, src, x.mine ? {} : { weight: String(x.w) }); await ff.load(); (self.fonts || document.fonts).add(ff);
+      const ff = new FontFace('KTV ' + x.id, src, x.mine ? {} : { weight: String(x.w) }); await ff.load(); (self.fonts || document.fonts).add(ff); GEN++;
     })().catch(() => { loaded.delete(x.id); throw new Error(x.mine ? `自己加的字型「${x.name}」讀不到，請刪掉再加一次` : `字型「${x.name}」下載失敗，請確認網路再試一次`); }));
     return loaded.get(x.id);
   }));
