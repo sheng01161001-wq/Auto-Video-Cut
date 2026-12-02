@@ -1,5 +1,5 @@
 // 讀照片／影片：尺寸、拍攝時間、清晰度、重點位置、影片精華
-import { Input, ALL_FORMATS, BlobSource, CanvasSink, EncodedPacketSink } from './lib/mediabunny.min.mjs?v=1.6';
+import { Input, ALL_FORMATS, BlobSource, CanvasSink, EncodedPacketSink } from './lib/mediabunny.min.mjs?v=1.7';
 
 export const isAudio = f => /\.(mp3|wav|m4a|aac|flac|ogg|oga|opus|wma|aiff?)$/i.test(f.name) || /^audio\//.test(f.type);
 export const isVideo = f => !isAudio(f) && (/^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|mkv|avi|mts|3gp|ts)$/i.test(f.name));
@@ -53,7 +53,7 @@ export async function bitmap(file, maxEdge) {
 let heicStuck = false;
 async function heicToJpg(file) {
   if (heicStuck) throw new Error("卡住");
-  const { heicTo } = await import('./lib/heic-to.mjs?v=1.6'); let tm;
+  const { heicTo } = await import('./lib/heic-to.mjs?v=1.7'); let tm;
   const b = await Promise.race([heicTo({ blob: file, type: 'bitmap' }), new Promise((_, no) => { tm = setTimeout(() => { heicStuck = true; no(new Error('太久')); }, 60000); })]).finally(() => clearTimeout(tm));
   try { const k = Math.min(1, 2400 / Math.max(b.width, b.height)), c = new OffscreenCanvas(Math.max(1, Math.round(b.width * k)), Math.max(1, Math.round(b.height * k))), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, c.width, c.height); return await c.convertToBlob({ type: 'image/jpeg', quality: .93 }); }
   finally { b.close(); }
