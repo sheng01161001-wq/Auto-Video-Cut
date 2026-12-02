@@ -1,16 +1,16 @@
 // CINORA（原「自動剪片」）：主流程與畫面
-import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=1.9';
-import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=1.9';
-import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=1.9';
-import { STYLES, CATS, styleOf } from './styles.mjs?v=1.9';
-import { makePlan } from './plan.mjs?v=1.9';
-import { Stage, Scene } from './stage.mjs?v=1.9';
-import { setupLyrics } from './lyricui.mjs?v=1.9';
-import { chroma, findChorus } from './chorus.mjs?v=1.9';
-import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=1.9';
-import { loadFonts } from './text.mjs?v=1.9';
-import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=1.9';
-const VERSION = '1.9';
+import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=2.0';
+import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=2.0';
+import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=2.0';
+import { STYLES, CATS, styleOf } from './styles.mjs?v=2.0';
+import { makePlan } from './plan.mjs?v=2.0';
+import { Stage, Scene } from './stage.mjs?v=2.0';
+import { setupLyrics } from './lyricui.mjs?v=2.0';
+import { chroma, findChorus } from './chorus.mjs?v=2.0';
+import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=2.0';
+import { loadFonts } from './text.mjs?v=2.0';
+import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=2.0';
+const VERSION = '2.0';
 
 const $ = id => document.getElementById(id);
 const hard = () => S.busy && !S.lyBusy;   // 出片中才鎖住；聽歌時可以繼續調
@@ -385,3 +385,4 @@ const LU = setupLyrics({
 new IntersectionObserver(e => { S.seePrev = e[0].isIntersecting || e[0].boundingClientRect.top < 0; schedule(); }).observe($('stageBox')); $('bGo').onclick = () => $('sPrev').scrollIntoView({ behavior: 'smooth' });
 opts(); segUI(); thumbs.reset(); schedule();
 if (location.hostname === 'localhost') window.__t = { S, O, P, take, newPlan, exportVideo, audio, thumbs };   // 本機測試用
+navigator.storage?.persist?.().catch(() => { });   // 請瀏覽器別自動清掉下載好的語音辨識檔、字型
