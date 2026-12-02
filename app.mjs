@@ -1,16 +1,16 @@
 // CINORA（原「自動剪片」）：主流程與畫面
-import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=1.8';
-import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=1.8';
-import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=1.8';
-import { STYLES, CATS, styleOf } from './styles.mjs?v=1.8';
-import { makePlan } from './plan.mjs?v=1.8';
-import { Stage, Scene } from './stage.mjs?v=1.8';
-import { setupLyrics } from './lyricui.mjs?v=1.8';
-import { chroma, findChorus } from './chorus.mjs?v=1.8';
-import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=1.8';
-import { loadFonts } from './text.mjs?v=1.8';
-import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=1.8';
-const VERSION = '1.8';
+import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=1.9';
+import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=1.9';
+import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=1.9';
+import { STYLES, CATS, styleOf } from './styles.mjs?v=1.9';
+import { makePlan } from './plan.mjs?v=1.9';
+import { Stage, Scene } from './stage.mjs?v=1.9';
+import { setupLyrics } from './lyricui.mjs?v=1.9';
+import { chroma, findChorus } from './chorus.mjs?v=1.9';
+import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=1.9';
+import { loadFonts } from './text.mjs?v=1.9';
+import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=1.9';
+const VERSION = '1.9';
 
 const $ = id => document.getElementById(id);
 const hard = () => S.busy && !S.lyBusy;   // 出片中才鎖住；聽歌時可以繼續調

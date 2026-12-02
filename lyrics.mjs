@@ -1,5 +1,5 @@
 // 歌詞：讀檔（txt／lrc／srt）、聽歌對時間、逐字時間
-import * as AL from './align.mjs?v=1.8';
+import * as AL from './align.mjs?v=1.9';
 export const { parseLyrics, makeSrt } = AL;
 let tabs;
 export const tables = () => tabs ||= Promise.all(['lib/zhconv.json', 'lib/pinyin.json'].map(p => fetch(new URL(p, import.meta.url)).then(r => { if (!r.ok) throw new Error('歌詞字庫下載失敗，請檢查網路再試'); return r.json(); }))).then(([a, b]) => AL.setTables(a, b)).catch(e => { tabs = null; throw e; });
@@ -38,14 +38,22 @@ export async function listen(y16, lines, lang, lite, cb) {
   const kill = e => { w?.terminate(); for (const j of jobs.values()) j.no(e); jobs.clear(); };
   cb.onKill?.(() => kill(new Stop('停止')));
   try {
-    w = new Worker(new URL('./asr.worker.mjs?v=1.8', import.meta.url), { type: 'module' });
-    w.onerror = e => kill(new Error('語音辨識開不起來，請確認網路正常再試一次' + (e.message ? `（${e.message}）` : '')));
-    w.onmessage = ({ data: d }) => {
-      if (d.load != null) cb.prog(`${d.dl ? '下載語音辨識檔（只有第一次）' : d.load >= d.size ? '啟動語音辨識，約一分鐘 ' : '載入語音辨識檔 '}${(d.load / 1e6).toFixed(0)}／${(d.size / 1e6).toFixed(0)} MB`, d.size ? Math.min(1, d.load / d.size) * .3 : 0);
-      else if (d.slow) cb.note('這台裝置沒有可用的顯示卡加速，聽歌會比較慢'); else if (d.alive) cb.alive(); else if (d.asr != null) cb.prog('正在聽歌', .3 + .4 * d.asr);
-      else if (d.id) { const j = jobs.get(d.id); jobs.delete(d.id); d.error ? j?.no(new Error(d.error)) : j?.ok(d.heard); }
+    let again = 0; const send = j => { const c = j.y.slice(); w.postMessage({ id: j.id, y: c, lang, lite, lv: lite ? cb.lv || 0 : 0, again, nogpu: false, ...j.o }, [c.buffer]); };
+    const boot = () => {
+      w = new Worker(new URL('./asr.worker.mjs?v=1.9', import.meta.url), { type: 'module' });
+      w.onerror = e => kill(new Error('語音辨識開不起來，請確認網路正常再試一次' + (e.message ? `（${e.message}）` : '')));
+      w.onmessage = ({ data: d }) => {
+        if (d.load != null) cb.prog(`${d.dl ? '下載語音辨識檔（只有第一次）' : d.load >= d.size ? '啟動語音辨識，約一分鐘 ' : '載入語音辨識檔 '}${(d.load / 1e6).toFixed(0)}／${(d.size / 1e6).toFixed(0)} MB`, d.size ? Math.min(1, d.load / d.size) * .3 : 0);
+        else if (d.slow) cb.note('這台裝置沒有可用的顯示卡加速，聽歌會比較慢'); else if (d.alive) cb.alive(); else if (d.asr != null) cb.prog('正在聽歌', .3 + .4 * d.asr);
+        else if (d.id && d.again) {   // 手機第一次剛下載完：換一個乾淨的背景程式再載入，不然記憶體會被撐爆、網頁被關掉
+          const j = jobs.get(d.id); w.terminate(); again = 1; cb.prog('語音辨識檔下載好了，重新啟動中…', .3);
+          setTimeout(() => { if (!jobs.has(d.id)) return; try { boot(); send(j); } catch (e) { jobs.delete(d.id); j.no(e); } }, 1500);
+        }
+        else if (d.id) { const j = jobs.get(d.id); jobs.delete(d.id); d.error ? j?.no(new Error(d.error)) : j?.ok(d.heard); }
+      };
     };
-    const ask = (y, o) => { check(); return new Promise((ok, no) => { const id = ++seq, c = y.slice(); jobs.set(id, { ok, no }); w.postMessage({ id, y: c, lang, lite, lv: 0, nogpu: false, ...o }, [c.buffer]); }); };
+    boot();
+    const ask = (y, o) => { check(); return new Promise((ok, no) => { const j = { id: ++seq, ok, no, y, o }; jobs.set(j.id, j); send(j); }); };
     let heard = []; cb.prog('準備語音辨識', 0);
     if (!lite) heard = await ask(y16, { long: true });
     else for (let at = 0, n = y16.length; at < n - 1600;) { let end = Math.min(n, at + 28 * 16000); if (end < n) { let best = Infinity, bi = end; for (let p = at + 20 * 16000; p + 3200 <= end; p += 1600) { let s = 0; for (let i = p; i < p + 3200; i += 4) s += y16[i] * y16[i]; if (s < best) { best = s; bi = p + 1600; } } end = bi; } heard.push(...await ask(y16.subarray(at, end), { off: at / 16000 })); at = end; cb.prog('正在聽歌', .3 + .4 * at / n); }

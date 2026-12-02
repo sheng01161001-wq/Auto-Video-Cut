@@ -1,8 +1,8 @@
 // 歌詞與字型的畫面：貼歌詞、聽歌對時間、逐句修改、歌詞樣式、字型挑選
-import * as LY from './lyrics.mjs?v=1.8';
-import { LYR, drawLyrics, loadFonts } from './text.mjs?v=1.8';
-import { GROUPS, allFonts, fontOf, addMine, delMine, loadMine } from './fonts.mjs?v=1.8';
-import { normLine } from './chorus.mjs?v=1.8';
+import * as LY from './lyrics.mjs?v=1.9';
+import { LYR, drawLyrics, loadFonts } from './text.mjs?v=1.9';
+import { GROUPS, allFonts, fontOf, addMine, delMine, loadMine } from './fonts.mjs?v=1.9';
+import { normLine } from './chorus.mjs?v=1.9';
 
 const CHORUS = /chorus|副歌|hook|refrain|高潮/i;
 const clean = s => (s || '').replace(/_+/g, ' ').replace(/\(\d+\)|（\d+）|\[[^\]]*\]|【[^】]*】/g, '').replace(/\s*[-－]\s*(official|mv|lyrics?|audio|video).*$/i, '').replace(/\s+/g, ' ').trim();
@@ -43,8 +43,8 @@ export function setupLyrics({ $, el, mmss, S, O, mem, LV, MOBILE, onChange, onCu
       if (plain) $('lyText').value = plain.trim();
     }
     if (!ok()) return; const pre = plain ? `找到歌詞（${from}），` : lines().length ? '' : '沒找到現成的歌詞，';
-    if (!S.busy && (!MOBILE || mem.get('asrOk', 0))) { say(pre + '自動聽歌對時間…'); listen(); }
-    else say(pre + '按「🎧 聽歌對時間」就會自動辨識歌詞（手機第一次要下載約 220 MB，建議連 Wi-Fi）。');
+    if (!S.busy) { say(pre + '自動聽歌對時間…' + (MOBILE && !mem.get('asrOk', 0) ? '（第一次要下載約 90 MB 語音辨識檔，之後不用再下載）' : '')); listen(); }
+    else say(pre + '按「🎧 聽歌對時間」就會自動辨識歌詞。');
   }
   async function file(f) {
     try {
@@ -58,10 +58,11 @@ export function setupLyrics({ $, el, mmss, S, O, mem, LV, MOBILE, onChange, onCu
     LV.on('準備聽歌', () => { S.cancel = true; LV.txt('正在停止…'); kill?.(); });
     const my = ++tok; try {
       await new Promise(r => setTimeout(r, 30)); const y = await mono16(); if (S.cancel) throw new LY.Stop('停止');
-      const c = await LY.listen(y, lines(), $('lyLang').value, MOBILE, { prog: (t, p) => { LV.txt(t); LV.set(p); }, alive: () => LV.ping(), note: t => say(t), stopped: () => S.cancel, onKill: f => { kill = f; } });
+      if (MOBILE) mem.set('asrRun', Date.now());   // 聽到一半網頁被手機關掉，下次就知道要換更省記憶體的方式
+      const c = await LY.listen(y, lines(), $('lyLang').value, MOBILE, { lv: mem.get('lv', 0), prog: (t, p) => { LV.txt(t); LV.set(p); }, alive: () => LV.ping(), note: t => say(t), stopped: () => S.cancel, onKill: f => { kill = f; } });
       if (my !== tok) return; if (!c.length) throw new Error('沒有聽到歌詞，這首可能是純音樂'); if (!lines().length) $('lyText').value = c.map(q => q.text).join('\n'); S.busy = S.lyBusy = false; mem.set('asrOk', 1); set(c, 'asr');
     } catch (e) { if (!(e instanceof LY.Stop)) say('沒有做成功：' + (/[一-鿿]/.test(e.message) ? e.message : '語音辨識中途出錯，關掉其他吃顯示卡的程式再試（' + e.message + '）'), true); }
-    finally { LV.off(); S.busy = S.lyBusy = false; onChange(true); }
+    finally { mem.del('asrRun'); LV.off(); S.busy = S.lyBusy = false; onChange(true); }
   }
   const edit = () => { Y.cues.sort((a, b) => a.s - b.s); save(); list(); onCues(); onChange(); };
   function list() {
@@ -108,7 +109,10 @@ export function setupLyrics({ $, el, mmss, S, O, mem, LV, MOBILE, onChange, onCu
   $('lyText').oninput = () => { if (Y.cues.length && lines().join('\n') !== Y.cues.map(c => c.text).join('\n')) say('歌詞改過了，按「聽歌對時間」重新對。'); };
   $('lyEarly').onclick = () => { if (!S.busy) shift(-.1); }; $('lyLate').onclick = () => { if (!S.busy) shift(.1); }; $('lyClear').onclick = () => { if (S.busy || !confirm('把歌詞全部清掉？')) return; Y.cues = []; $('lyText').value = ''; const k = key(); if (k) mem.set(k, null); list(); tell(); say('歌詞清掉了。'); onCues(); onChange(); };
   $('lySrt').onclick = () => { const u = URL.createObjectURL(new Blob(['﻿' + LY.makeSrt(Y.cues)], { type: 'text/plain' })), a = el('a', { href: u, download: (S.music?.name || '歌詞') + '.srt' }); a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); };
+  if (mem.get('lvv', '') !== '1.9') { mem.del('lv'); mem.set('lvv', '1.9'); }   // 1.9 起手機用小模型，舊的降級紀錄作廢
+  let crashed = false; if (MOBILE && mem.get('asrRun', 0)) { crashed = true; mem.del('asrRun'); mem.set('lv', Math.min(2, mem.get('lv', 0) + 1)); }   // 上次聽歌時網頁被關掉：降一級（0 顯示晶片 → 1 處理器 → 2 最小模型）
   loadMine().then(async () => { fonts(); await use(); onChange(); }).catch(() => { }); fonts(); look(); styles(); newMusic();
+  if (crashed) say('上次聽歌時網頁被手機關掉了（多半是記憶體不夠），這次會改用更省記憶體的方式聽歌。先關掉其他 App 會更穩。', true);
   /** 給畫面用：換成這一段的時間 */
   const forSpan = (a, dur) => O.ly === 'off' || !Y.cues.length ? null : { style: O.ly, font: O.lFont, color: O.lCol, hi: O.lHi, pos: O.lPos, size: O.lSize, cues: Y.cues.filter(c => c.e > a && c.s < a + dur).map(c => ({ s: c.s - a, e: c.e - a, text: c.text, ct: c.ct?.map(q => q - a) })) };
   const chorusMarks = () => new Set(LY.parseLyrics($('lyText').value).filter(l => CHORUS.test(l.section)).map(l => normLine(l.text)));
