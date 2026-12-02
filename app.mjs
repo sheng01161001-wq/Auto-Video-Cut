@@ -1,16 +1,16 @@
-// 自動剪片：主流程與畫面
-import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=1.4';
-import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=1.4';
-import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=1.4';
-import { STYLES, CATS, styleOf } from './styles.mjs?v=1.4';
-import { makePlan } from './plan.mjs?v=1.4';
-import { Stage, Scene } from './stage.mjs?v=1.4';
-import { setupLyrics } from './lyricui.mjs?v=1.4';
-import { chroma, findChorus } from './chorus.mjs?v=1.4';
-import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=1.4';
-import { loadFonts } from './text.mjs?v=1.4';
-import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=1.4';
-const VERSION = '1.4';
+// CINORA（原「自動剪片」）：主流程與畫面
+import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=1.5';
+import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=1.5';
+import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=1.5';
+import { STYLES, CATS, styleOf } from './styles.mjs?v=1.5';
+import { makePlan } from './plan.mjs?v=1.5';
+import { Stage, Scene } from './stage.mjs?v=1.5';
+import { setupLyrics } from './lyricui.mjs?v=1.5';
+import { chroma, findChorus } from './chorus.mjs?v=1.5';
+import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=1.5';
+import { loadFonts } from './text.mjs?v=1.5';
+import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=1.5';
+const VERSION = '1.5';
 
 const $ = id => document.getElementById(id);
 const hard = () => S.busy && !S.lyBusy;   // 出片中才鎖住；聽歌時可以繼續調
@@ -340,7 +340,7 @@ async function exportVideo() {
       w.onmessage = ({ data: d }) => { if (d.p != null) LV.set(.05 + .95 * d.p); if (d.error) no(new Error(d.error)); if (d.done) ok(d); };
       w.postMessage({ W: o.W, H: o.H, fps: 30, fonts, L, R, plan, A: { ...S.A }, opt: o, items: S.items.filter(i => ids.has(i.id)).map(slim), bitrate: Math.round(Math.min(base, 320e6 * 8 / dur)) }, [L.buffer, R.buffer]);
     });
-    const blob = new Blob([r.done], { type: 'video/mp4' }), name = `${S.music.name}_自動剪片_${O.ratio.replace(':', 'x')}.mp4`.replace(/[\\/:*?"<>|]/g, '_'); S.outBlob = blob; S.outUrl = URL.createObjectURL(blob); S.outSec = (performance.now() - t0) / 1000;
+    const blob = new Blob([r.done], { type: 'video/mp4' }), name = `${S.music.name}_CINORA_${O.ratio.replace(':', 'x')}.mp4`.replace(/[\\/:*?"<>|]/g, '_'); S.outBlob = blob; S.outUrl = URL.createObjectURL(blob); S.outSec = (performance.now() - t0) / 1000;
     const file = new File([blob], name, { type: 'video/mp4' }), row = el('div', { className: 'row' }, el('a', { className: 'btn on', href: S.outUrl, download: name, textContent: MOBILE ? '⬇ 下載到相簿' : '⬇ 下載影片' }));
     const tip = el('p', { className: 'dim' }); // 手機：一個按鈕存到相簿
     if (IOS && navigator.canShare?.({ files: [file] })) { row.replaceChildren(el('button', { className: 'on', textContent: '⬇ 下載到相簿', onclick: () => navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') { tip.textContent = '存不進去，請長按上面的影片 → 儲存到照片。'; } }) })); tip.textContent = 'iPhone 按下去後，選「儲存影片」就會進相簿（蘋果規定網頁一定要經過這一步）。'; }
@@ -354,7 +354,7 @@ addEventListener('beforeunload', e => { if (S.busy) { e.preventDefault(); e.retu
 
 /* ---------- 開始 ---------- */
 $('bHelp').onclick = () => $('help').hidden = false; $('bHelpX').onclick = () => { $('help').hidden = true; mem.set('seen', 1); }; $('help').onclick = e => { if (e.target === $('help')) $('help').hidden = true; };
-$('ver').textContent = '自動剪片 v' + VERSION; addEventListener('resize', drawWave);
+$('ver').textContent = 'CINORA v' + VERSION; addEventListener('resize', drawWave);
 if (typeof VideoEncoder === 'undefined' || typeof OffscreenCanvas === 'undefined') { $('warn').hidden = false; $('warn').textContent = '這個瀏覽器太舊，不能在網頁裡做影片，請改用最新版 Chrome 或 Edge（iPhone 要 iOS 17 以上）。'; }
 else { try { const g = document.createElement('canvas').getContext('webgl'), x = g?.getExtension('WEBGL_debug_renderer_info'), n = x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; if (/swiftshader|basic render|llvmpipe/i.test(n)) { $('warn').hidden = false; $('warn').textContent = '這個瀏覽器的「圖形加速」沒開，做影片會慢很多。Chrome：右上角 ⋮ →設定→系統→打開「在可用時使用圖形加速功能」→重新啟動。'; } } catch { } }
 const LU = setupLyrics({

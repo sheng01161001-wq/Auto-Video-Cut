@@ -1,12 +1,12 @@
 // 畫面引擎（WebGL2）：素材取景、轉場、節拍特效、調色、字幕。預覽、風格縮圖、出片共用
-import { TRANS, LOOK, PART, styleOf } from './styles.mjs?v=1.4';
-import { srcTime } from './plan.mjs?v=1.4';
-import { energyAt } from './beat.mjs?v=1.4';
+import { TRANS, LOOK, PART, styleOf } from './styles.mjs?v=1.5';
+import { srcTime } from './plan.mjs?v=1.5';
+import { energyAt } from './beat.mjs?v=1.5';
 
-import { VS, FS, VP, FT, FP } from './shaders.mjs?v=1.4';
-import { drawDeco, decoKey } from './deco.mjs?v=1.4';
-import { drawLyrics, drawTitle } from './text.mjs?v=1.4';
-import { fontOf, family, fontGen } from './fonts.mjs?v=1.4';
+import { VS, FS, VP, FT, FP } from './shaders.mjs?v=1.5';
+import { drawDeco, decoKey } from './deco.mjs?v=1.5';
+import { drawLyrics, drawTitle } from './text.mjs?v=1.5';
+import { fontOf, family, fontGen } from './fonts.mjs?v=1.5';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = x => 1 - (1 - clamp(x, 0, 1)) ** 3;

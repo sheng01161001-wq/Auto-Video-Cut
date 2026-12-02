@@ -40,3 +40,4 @@ footer{text-align:center;color:var(--dm);font-size:13px;padding:8px 16px}
 @media(prefers-reduced-motion:reduce){#lvDot{animation:none}}
 
 #txBox{margin-top:14px;padding:12px 14px;border:1px solid var(--ac);border-radius:var(--r);background:var(--pn2)}#txBox h3{margin:0 0 8px;color:var(--ac)}#txBox input[type=text]{flex:1;min-width:0}#txBox select{max-width:100%}#lyPick select{max-width:44%;min-width:0}
+header img.logo{width:52px;height:52px;border-radius:12px;mix-blend-mode:screen}header h1{line-height:0;margin:0 0 4px}header img.word{width:auto;height:44px;max-width:100%;object-fit:contain;object-position:left center;border-radius:0;mix-blend-mode:screen;display:block}
