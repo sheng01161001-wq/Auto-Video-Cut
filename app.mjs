@@ -1,16 +1,16 @@
 // CINORA（原「自動剪片」）：主流程與畫面
-import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=1.5';
-import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=1.5';
-import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=1.5';
-import { STYLES, CATS, styleOf } from './styles.mjs?v=1.5';
-import { makePlan } from './plan.mjs?v=1.5';
-import { Stage, Scene } from './stage.mjs?v=1.5';
-import { setupLyrics } from './lyricui.mjs?v=1.5';
-import { chroma, findChorus } from './chorus.mjs?v=1.5';
-import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=1.5';
-import { loadFonts } from './text.mjs?v=1.5';
-import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=1.5';
-const VERSION = '1.5';
+import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=1.6';
+import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=1.6';
+import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=1.6';
+import { STYLES, CATS, styleOf } from './styles.mjs?v=1.6';
+import { makePlan } from './plan.mjs?v=1.6';
+import { Stage, Scene } from './stage.mjs?v=1.6';
+import { setupLyrics } from './lyricui.mjs?v=1.6';
+import { chroma, findChorus } from './chorus.mjs?v=1.6';
+import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=1.6';
+import { loadFonts } from './text.mjs?v=1.6';
+import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=1.6';
+const VERSION = '1.6';
 
 const $ = id => document.getElementById(id);
 const hard = () => S.busy && !S.lyBusy;   // 出片中才鎖住；聽歌時可以繼續調
@@ -66,9 +66,9 @@ function applySpan() {
 }
 function drawWave() {
   const m = S.music, c = $('wave'); if (!m || !c.clientWidth) return; const dp = Math.min(2, devicePixelRatio || 1), W = c.width = Math.round(c.clientWidth * dp), H = c.height = Math.round(84 * dp), x = c.getContext('2d'), [a, b] = spanNow();
-  x.clearRect(0, 0, W, H); const n = m.peaks.length; for (let i = 0; i < n; i++) { const t = i / n * m.dur, h = Math.max(1, m.peaks[i] * H * .46); x.fillStyle = t >= a && t <= b ? '#d4ff3a' : '#3a424d'; x.fillRect(i / n * W, H / 2 - h, Math.max(1, W / n - .5), h * 2); }
-  x.fillStyle = '#ff5a36'; for (const d of m.A.drops) { x.fillRect(d / m.dur * W - dp, 0, 2 * dp, H); }
-  if (S.chorus && S.span !== 'chorus') { x.strokeStyle = '#7fd6ff'; x.lineWidth = 2 * dp; x.setLineDash([5 * dp, 4 * dp]); x.strokeRect(S.chorus.a / m.dur * W, dp, (S.chorus.b - S.chorus.a) / m.dur * W, H - 2 * dp); x.setLineDash([]); x.fillStyle = '#7fd6ff'; x.font = `${11 * dp}px sans-serif`; x.fillText('副歌', S.chorus.a / m.dur * W + 4 * dp, 13 * dp); }
+  x.clearRect(0, 0, W, H); const n = m.peaks.length; for (let i = 0; i < n; i++) { const t = i / n * m.dur, h = Math.max(1, m.peaks[i] * H * .46); x.fillStyle = t >= a && t <= b ? '#e0b25a' : '#3d3528'; x.fillRect(i / n * W, H / 2 - h, Math.max(1, W / n - .5), h * 2); }
+  x.fillStyle = '#ff7a3c'; for (const d of m.A.drops) { x.fillRect(d / m.dur * W - dp, 0, 2 * dp, H); }
+  if (S.chorus && S.span !== 'chorus') { x.strokeStyle = '#f8e2a4'; x.lineWidth = 2 * dp; x.setLineDash([5 * dp, 4 * dp]); x.strokeRect(S.chorus.a / m.dur * W, dp, (S.chorus.b - S.chorus.a) / m.dur * W, H - 2 * dp); x.setLineDash([]); x.fillStyle = '#f8e2a4'; x.font = `${11 * dp}px sans-serif`; x.fillText('副歌', S.chorus.a / m.dur * W + 4 * dp, 13 * dp); }
 }
 {
   let drag = null; const c = $('wave'), tx = e => { const r = c.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * S.music.dur; };

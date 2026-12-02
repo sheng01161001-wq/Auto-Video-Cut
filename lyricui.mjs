@@ -1,8 +1,8 @@
 // 歌詞與字型的畫面：貼歌詞、聽歌對時間、逐句修改、歌詞樣式、字型挑選
-import * as LY from './lyrics.mjs?v=1.5';
-import { LYR, drawLyrics, loadFonts } from './text.mjs?v=1.5';
-import { GROUPS, allFonts, fontOf, addMine, delMine, loadMine } from './fonts.mjs?v=1.5';
-import { normLine } from './chorus.mjs?v=1.5';
+import * as LY from './lyrics.mjs?v=1.6';
+import { LYR, drawLyrics, loadFonts } from './text.mjs?v=1.6';
+import { GROUPS, allFonts, fontOf, addMine, delMine, loadMine } from './fonts.mjs?v=1.6';
+import { normLine } from './chorus.mjs?v=1.6';
 
 const CHORUS = /chorus|副歌|hook|refrain|高潮/i;
 const clean = s => (s || '').replace(/_+/g, ' ').replace(/\(\d+\)|（\d+）|\[[^\]]*\]|【[^】]*】/g, '').replace(/\s*[-－]\s*(official|mv|lyrics?|audio|video).*$/i, '').replace(/\s+/g, ' ').trim();
@@ -82,7 +82,7 @@ export function setupLyrics({ $, el, mmss, S, O, mem, LV, MOBILE, onChange, onCu
   function tick(n) {
     raf = requestAnimationFrame(tick); if (n - last < 70 || S.busy || document.hidden || $('lyStyles').offsetParent === null) return; const r = $('lyStyles').getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return; last = n;
     const real = Y.cues.filter(c => c.text.length > 3).slice(0, 2).map(c => c.text.slice(0, 12)), a = real[0] || '聽見你的聲音', b = real[1] || '溫柔了歲月', t = n / 1000 % 4.4, cues = [{ s: .2, e: 2, text: a }, { s: 2.3, e: 4.2, text: b }];
-    for (const q of tiles) { const x = q.c.getContext('2d'), g = x.createLinearGradient(0, 0, 220, 124); g.addColorStop(0, '#34506b'); g.addColorStop(1, '#1b2230'); x.globalAlpha = 1; x.fillStyle = g; x.fillRect(0, 0, 220, 124); if (q.id === 'off') { x.fillStyle = '#7d8896'; x.font = '15px sans-serif'; x.textAlign = 'center'; x.fillText('不放歌詞', 110, 68); continue; } drawLyrics(x, 220, 124, t, { style: q.id, cues, font: O.lFont, color: O.lCol, hi: O.lHi, pos: q.id === 'vert' ? 'bottom' : 'mid', size: q.id === 'vert' ? .95 : q.id === 'big' ? 1.5 : 1.75 }, Math.max(0, 1 - n / 1000 % .5 * 4)); }
+    for (const q of tiles) { const x = q.c.getContext('2d'), g = x.createLinearGradient(0, 0, 220, 124); g.addColorStop(0, '#4a3a22'); g.addColorStop(1, '#16120b'); x.globalAlpha = 1; x.fillStyle = g; x.fillRect(0, 0, 220, 124); if (q.id === 'off') { x.fillStyle = '#a8997f'; x.font = '15px sans-serif'; x.textAlign = 'center'; x.fillText('不放歌詞', 110, 68); continue; } drawLyrics(x, 220, 124, t, { style: q.id, cues, font: O.lFont, color: O.lCol, hi: O.lHi, pos: q.id === 'vert' ? 'bottom' : 'mid', size: q.id === 'vert' ? .95 : q.id === 'big' ? 1.5 : 1.75 }, Math.max(0, 1 - n / 1000 % .5 * 4)); }
   }
   /* 字型 */
   const pv = new Map();
