@@ -1,8 +1,8 @@
 // 歌詞與字型的畫面：貼歌詞、聽歌對時間、逐句修改、歌詞樣式、字型挑選
-import * as LY from './lyrics.mjs?v=1.7';
-import { LYR, drawLyrics, loadFonts } from './text.mjs?v=1.7';
-import { GROUPS, allFonts, fontOf, addMine, delMine, loadMine } from './fonts.mjs?v=1.7';
-import { normLine } from './chorus.mjs?v=1.7';
+import * as LY from './lyrics.mjs?v=1.8';
+import { LYR, drawLyrics, loadFonts } from './text.mjs?v=1.8';
+import { GROUPS, allFonts, fontOf, addMine, delMine, loadMine } from './fonts.mjs?v=1.8';
+import { normLine } from './chorus.mjs?v=1.8';
 
 const CHORUS = /chorus|副歌|hook|refrain|高潮/i;
 const clean = s => (s || '').replace(/_+/g, ' ').replace(/\(\d+\)|（\d+）|\[[^\]]*\]|【[^】]*】/g, '').replace(/\s*[-－]\s*(official|mv|lyrics?|audio|video).*$/i, '').replace(/\s+/g, ' ').trim();

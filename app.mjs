@@ -1,16 +1,16 @@
 // CINORA（原「自動剪片」）：主流程與畫面
-import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=1.7';
-import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=1.7';
-import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=1.7';
-import { STYLES, CATS, styleOf } from './styles.mjs?v=1.7';
-import { makePlan } from './plan.mjs?v=1.7';
-import { Stage, Scene } from './stage.mjs?v=1.7';
-import { setupLyrics } from './lyricui.mjs?v=1.7';
-import { chroma, findChorus } from './chorus.mjs?v=1.7';
-import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=1.7';
-import { loadFonts } from './text.mjs?v=1.7';
-import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=1.7';
-const VERSION = '1.7';
+import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=1.8';
+import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=1.8';
+import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=1.8';
+import { STYLES, CATS, styleOf } from './styles.mjs?v=1.8';
+import { makePlan } from './plan.mjs?v=1.8';
+import { Stage, Scene } from './stage.mjs?v=1.8';
+import { setupLyrics } from './lyricui.mjs?v=1.8';
+import { chroma, findChorus } from './chorus.mjs?v=1.8';
+import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=1.8';
+import { loadFonts } from './text.mjs?v=1.8';
+import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=1.8';
+const VERSION = '1.8';
 
 const $ = id => document.getElementById(id);
 const hard = () => S.busy && !S.lyBusy;   // 出片中才鎖住；聽歌時可以繼續調
@@ -43,17 +43,17 @@ $('lvX').onclick = () => LV.stop?.();
 /* ---------- 音樂 ---------- */
 let mTok = 0;
 async function setMusic(f) {
-  const tok = ++mTok; stopPlay(); S.music = null; $('mName').textContent = f.name; $('mState').textContent = '讀取中…'; $('mBox').hidden = true; schedule();
+  const tok = ++mTok; stopPlay(); S.music = null; $('mName').textContent = f.name; $('mState').textContent = '讀取中…'; if (!S.items.some(i => !i.ready && !i.bad)) TO.show('讀取音樂、聽節拍中…'); $('mBox').hidden = true; schedule();
   try {
     const d = await decode(f); if (tok !== mTok) return; if (d.dur < 2) throw new Error('音樂太短（不到 2 秒）');
     if (d.dur > 900) throw new Error('音樂超過 15 分鐘，請先剪短');
-    const y = toMono(d.L, d.R); const A = await analyze(y, p => { if (tok === mTok) $('mState').textContent = `聽節拍 ${Math.round(p * 100)}%`; }); if (tok !== mTok) return;
+    const y = toMono(d.L, d.R); const A = await analyze(y, p => { if (tok === mTok) { $('mState').textContent = `聽節拍 ${Math.round(p * 100)}%`; if (!S.items.some(i => !i.ready && !i.bad)) TO.show(`讀取音樂：聽節拍 ${Math.round(p * 100)}%`); } }); if (tok !== mTok) return;
     const Ch = await chroma(y, p => { if (tok === mTok) $('mState').textContent = `找副歌 ${Math.round(p * 100)}%`; }).catch(() => null); if (tok !== mTok) return;
     let tags = {}, inp; try { inp = openVideo(f); tags = await inp.getMetadataTags() || {}; } catch { } finally { try { inp?.dispose?.(); } catch { } } if (tok !== mTok) return;
     S.music = { file: f, name: f.name.replace(/\.[^.]+$/, ''), L: d.L, R: d.R, A, Ch, dur: d.dur, peaks: peaks(y), tags: { title: tags.title || '', artist: tags.artist || '', lyrics: tags.lyrics || '' } };
     S.chorus = findChorus(A, Ch); S.span = S.chorus ? 'chorus' : 'all'; S.own = S.chorus ? [S.chorus.a, S.chorus.b] : [0, Math.min(d.dur, 30)];
-    $('mState').textContent = `${mmss(d.dur)}・${Math.round(A.bpm)} 拍/分`; $('mBox').hidden = false; segUI(); applySpan(); LU.newMusic();
-  } catch (e) { if (tok === mTok) { $('mState').textContent = '讀不到'; $('mName').textContent = e.message?.startsWith('音樂') || /[一-鿿]/.test(e.message || '') ? e.message : '這個音樂檔讀不到，請換 MP3、WAV 或 M4A'; } }
+    $('mState').textContent = `${mmss(d.dur)}・${Math.round(A.bpm)} 拍/分`; if (!S.items.some(i => !i.ready && !i.bad)) TO.show(`✅ 音樂讀好了：${S.music.name}`, true); $('mBox').hidden = false; segUI(); applySpan(); LU.newMusic();
+  } catch (e) { if (tok === mTok) { TO.hide(); $('mState').textContent = '讀不到'; $('mName').textContent = e.message?.startsWith('音樂') || /[一-鿿]/.test(e.message || '') ? e.message : '這個音樂檔讀不到，請換 MP3、WAV 或 M4A'; } }
 }
 function peaks(y) { const n = 900, o = new Float32Array(n), k = y.length / n; for (let i = 0; i < n; i++) { let m = 0; for (let j = Math.floor(i * k); j < (i + 1) * k; j += 7) m = Math.max(m, Math.abs(y[j] || 0)); o[i] = m; } return o; }
 function spanNow() { const m = S.music; if (!m) return [0, 0]; if (S.span === 'all' || (S.span === 'chorus' && !S.chorus)) return [0, m.dur]; if (S.span === 'chorus') return [S.chorus.a, S.chorus.b]; if (S.span === 'own') return S.own; return hotSpan(m.A, +S.span); }
@@ -96,21 +96,41 @@ function reChorus() { // 歌詞變了 → 副歌用歌詞重新找
 
 /* ---------- 素材 ---------- */
 let loading = false;
+/* ---------- 選檔後的提示（手機選完檔案要等系統準備，畫面要讓人知道有在動） ---------- */
+const TO = {
+  tm: 0, wait: false, t0: 0,
+  show(txt, done) { clearTimeout(this.tm); $('toast').hidden = false; $('toast').classList.toggle('ok', !!done); $('toastT').textContent = txt; if (done) this.tm = setTimeout(() => { $('toast').hidden = true; }, 2600); },
+  hide() { clearTimeout(this.tm); $('toast').hidden = true; },
+};
+for (const id of ['fAll', 'fMusic', 'fMedia', 'fDir']) { $(id).addEventListener('click', () => { TO.wait = true; TO.t0 = performance.now(); }); $(id).addEventListener('cancel', () => { TO.wait = false; TO.hide(); }); }
+function backFromPicker() { // 選檔視窗關掉回到網頁，但檔案還沒交過來：先講在準備
+  if (!TO.wait || performance.now() - TO.t0 < 300) return; setTimeout(() => { if (TO.wait) TO.show('正在接收你選的檔案…（影片比較大，手機要準備一下）'); }, 250);
+  setTimeout(() => { if (TO.wait && $('toastT').textContent.startsWith('正在接收')) { TO.wait = false; TO.hide(); } }, 120000);   // 沒選就關掉、又收不到取消通知時，兩分鐘後自己收起來
+}
+$('toast').onclick = () => { TO.wait = false; TO.hide(); };   // 點一下就收起來
+addEventListener('focus', backFromPicker); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') backFromPicker(); });
+function loadTip() { // 照片影片讀到第幾個
+  const all = S.items.length, left = S.items.filter(i => !i.ready && !i.bad).length; if (!left) return;
+  const it = S.loadingNow, p = it && typeof it.p === 'number' && it.type === 'video' ? `（這支影片 ${Math.round(it.p * 100)}%）` : '';
+  TO.show(`讀取照片影片：${all - left + 1}／${all}${p}`);
+}
+
 function addMedia(files) {
   const have = new Set(S.items.map(i => i.file.name + i.file.size + i.file.lastModified)); let n = 0, skip = 0, odd = 0;
   for (const f of files) { if (f.name.startsWith('.') || (!isVideo(f) && !isPhoto(f))) { if (!f.name.startsWith('.')) odd++; continue; } const k = f.name + f.size + f.lastModified; if (have.has(k)) { skip++; continue; } have.add(k); S.items.push({ id: S.nid++, file: f, type: isVideo(f) ? 'video' : 'photo', ready: false, bad: '', why: '', must: false, p: 0 }); n++; }
   $('iHint').textContent = skip || odd ? (skip ? `有 ${skip} 個已經放過了，沒有重複加。` : '') + (odd ? `有 ${odd} 個不是照片或影片，略過了。` : '') : '點一下縮圖可以設「一定要用」、換順序或拿掉。';
-  grid(); pump();
+  grid(); if (n) loadTip(); else if (skip || odd) TO.show(skip ? `這 ${skip} 個已經放過了` : '選的不是照片或影片', true); pump();
 }
 async function pump() {
   if (loading) return; loading = true;
   for (; ;) {
-    const it = S.items.find(i => !i.ready && !i.bad); if (!it) break; S.loadingNow = it; schedule();
-    try { await loadItem(it, p => { it.p = p; const s = it.el?.querySelector('s'); if (s) s.textContent = typeof p === 'string' ? p : `看影片 ${Math.round(p * 100)}%`; }, () => S.items.includes(it)); }
+    const it = S.items.find(i => !i.ready && !i.bad); if (!it) break; S.loadingNow = it; schedule(); loadTip();
+    try { await loadItem(it, p => { it.p = p; const s = it.el?.querySelector('s'); if (s) s.textContent = typeof p === 'string' ? p : `看影片 ${Math.round(p * 100)}%`; if (typeof p === 'number' && Math.round(p * 100) % 10 === 0) loadTip(); }, () => S.items.includes(it)); }
     catch (e) { it.bad = /[一-鿿]/.test(e.message || '') ? e.message : '這個檔案讀不到'; }
     tile(it); state();
   }
   S.loadingNow = null; loading = false; markDup(S.items); S.blocks = null; S.hist = []; grid(); newPlan();
+  { const ok = S.items.filter(i => i.ready).length, bad = S.items.filter(i => i.bad).length; if (S.items.length) TO.show(`✅ 照片影片讀好了：${ok} 個` + (bad ? `（${bad} 個讀不到）` : ''), true); }
 }
 function tile(it) {
   const b = it.el || (it.el = el('button', { className: 'it', title: it.file.name })); b.className = 'it'; b.replaceChildren(); b.onclick = () => { S.sel = S.sel === it ? null : it; grid(); };
@@ -138,13 +158,13 @@ $('bClear').onclick = () => { if (S.busy || !confirm('把放進來的照片影�
 
 /* ---------- 選檔、拖拉 ---------- */
 function take(files, as) {
-  if (S.busy) return; files = [...files]; const ly = files.find(f => /\.(txt|lrc|srt)$/i.test(f.name)); files = files.filter(f => !/\.(txt|lrc|srt)$/i.test(f.name)); if (ly && as !== 'music' ) LU.file(ly); if (!files.length) return;
+  if (S.busy) return; files = [...files]; const ly = files.find(f => /\.(txt|lrc|srt)$/i.test(f.name)); files = files.filter(f => !/\.(txt|lrc|srt)$/i.test(f.name)); if (ly && as !== 'music' ) LU.file(ly); if (!files.length) { if (ly) TO.show('✅ 歌詞檔放進來了', true); else TO.hide(); return; }
   if (as === 'music') return setMusic(files[0]);
   const au = files.filter(isAudio); if (au.length && as !== 'media') setMusic(au[0]);
   const rest = files.filter(f => !isAudio(f)); if (rest.length) addMedia(rest);
   if (as === 'media' && au.length && !rest.length) setMusic(au[0]);
 }
-for (const [id, as] of [['fAll'], ['fMusic', 'music'], ['fMedia', 'media'], ['fDir', 'media']]) $(id).onchange = e => { take(e.target.files, as); e.target.value = ''; };
+for (const [id, as] of [['fAll'], ['fMusic', 'music'], ['fMedia', 'media'], ['fDir', 'media']]) $(id).onchange = e => { TO.wait = false; const n = e.target.files.length; if (n) TO.show(`收到 ${n} 個檔案，讀取中…`); else TO.hide(); take(e.target.files, as); e.target.value = ''; };
 addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('hov'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('hov'); });
 addEventListener('drop', async e => {
   e.preventDefault(); $('drop').classList.remove('hov'); const out = [], ents = [...(e.dataTransfer?.items || [])].map(i => i.webkitGetAsEntry?.()).filter(Boolean), plain = [...(e.dataTransfer?.files || [])];
