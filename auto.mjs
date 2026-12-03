@@ -1,11 +1,11 @@
 // 一鍵成片：看音樂快慢、素材明暗冷暖，自動挑套路（模板＋濾鏡＋氛圍）
-import { rng } from './plan.mjs?v=2.2';
+import { rng } from './plan.mjs?v=2.3';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 /** 素材顏色：從縮圖算平均亮度、飽和、冷暖、綠、藍天 */
 export function colorStats(items) {
-  const c = new OffscreenCanvas(24, 24), x = c.getContext('2d', { willReadFrequently: true }); let n = 0;
+  const c = Object.assign(document.createElement('canvas'), { width: 24, height: 24 }), x = c.getContext('2d', { willReadFrequently: true }); let n = 0;
   const s = { bri: 0, sat: 0, warm: 0, green: 0, blue: 0 };
   for (const it of items) {
     if (!it.ready || it.bad || !it.thumb) continue;

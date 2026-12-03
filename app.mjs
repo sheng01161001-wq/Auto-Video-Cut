@@ -1,17 +1,22 @@
 // CINORA（原「自動剪片」）：主流程與畫面
-import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=2.2';
-import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=2.2';
-import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=2.2';
-import { STYLES, CATS, styleOf, effStyle, TRN_NAME, NEW_TRN, LOOK_NAME, PART_NAME, FILTERS } from './styles.mjs?v=2.2';
-import { makePlan } from './plan.mjs?v=2.2';
-import { Stage, Scene } from './stage.mjs?v=2.2';
-import { setupLyrics } from './lyricui.mjs?v=2.2';
-import { chroma, findChorus } from './chorus.mjs?v=2.2';
-import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=2.2';
-import { loadFonts } from './text.mjs?v=2.2';
-import { pickRecipe } from './auto.mjs?v=2.2';
-import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=2.2';
-const VERSION = '2.2';
+import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=2.3';
+import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=2.3';
+import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=2.3';
+import { STYLES, CATS, styleOf, effStyle, TRN_NAME, NEW_TRN, LOOK_NAME, PART_NAME, FILTERS } from './styles.mjs?v=2.3';
+import { makePlan } from './plan.mjs?v=2.3';
+import { Stage, Scene } from './stage.mjs?v=2.3';
+import { setupLyrics } from './lyricui.mjs?v=2.3';
+import { chroma, findChorus } from './chorus.mjs?v=2.3';
+import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=2.3';
+import { loadFonts } from './text.mjs?v=2.3';
+import { pickRecipe } from './auto.mjs?v=2.3';
+import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=2.3';
+const VERSION = '2.3';
+// 手機常留著舊版網頁畫面、卻抓到新版程式，會卡住沒反應 → 自動重新載入一次最新版
+{ const hv = document.querySelector('meta[name=app-ver]')?.content; if (hv !== VERSION) { let done = ''; try { done = sessionStorage.getItem('autocut.reloadFor') || ''; sessionStorage.setItem('autocut.reloadFor', VERSION); } catch { } if (done !== VERSION && !location.search.includes('v=' + VERSION)) { location.replace(location.pathname + '?v=' + VERSION + '&t=' + Date.now()); throw new Error('換成新版中'); } } }
+// 出錯時直接在畫面上講，不要安靜卡住
+{ const show = m => { const w = document.getElementById('warn'); if (!w || /換成新版中|ResizeObserver|AbortError|停止/.test(m)) return; w.hidden = false; w.textContent = '⚠ 出了一點問題：' + m + '（重新整理網頁通常就好；還是不行請截圖給我）'; };
+  addEventListener('error', e => show(e.message || '')); addEventListener('unhandledrejection', e => show(e.reason?.message || String(e.reason || ''))); }
 
 const $ = id => document.getElementById(id);
 const hard = () => S.busy && !S.lyBusy;   // 出片中才鎖住；聽歌時可以繼續調
@@ -103,7 +108,7 @@ const TO = {
   show(txt, done) { clearTimeout(this.tm); $('toast').hidden = false; $('toast').classList.toggle('ok', !!done); $('toastT').textContent = txt; if (done) this.tm = setTimeout(() => { $('toast').hidden = true; }, 2600); },
   hide() { clearTimeout(this.tm); $('toast').hidden = true; },
 };
-for (const id of ['fAll', 'fMusic', 'fMedia', 'fDir']) { $(id).addEventListener('click', () => { TO.wait = true; TO.t0 = performance.now(); }); $(id).addEventListener('cancel', () => { TO.wait = false; TO.hide(); }); }
+for (const id of ['fAll', 'fMusic', 'fMedia', 'fDir']) { $(id).addEventListener('click', e => { if (TO.wait && performance.now() - TO.t0 < 1500) { e.preventDefault(); return; } TO.wait = true; TO.t0 = performance.now(); TO.show('正在打開相簿…'); }); $(id).addEventListener('cancel', () => { TO.wait = false; TO.hide(); }); }
 function backFromPicker() { // 選檔視窗關掉回到網頁，但檔案還沒交過來：先講在準備
   if (!TO.wait || performance.now() - TO.t0 < 300) return; setTimeout(() => { if (TO.wait) TO.show('正在接收你選的檔案…（影片比較大，手機要準備一下）'); }, 250);
   setTimeout(() => { if (TO.wait && $('toastT').textContent.startsWith('正在接收')) { TO.wait = false; TO.hide(); } }, 120000);   // 沒選就關掉、又收不到取消通知時，兩分鐘後自己收起來
@@ -273,8 +278,8 @@ const thumbs = {
   go() {
     cancelAnimationFrame(this.raf); const st = this.stage; let wait = false;
     const f = n => {
-      if (st !== this.stage) return; this.raf = requestAnimationFrame(f); if (wait || n - this.last < 66 || S.busy || document.hidden) return; const hold = !audio.paused; this.last = n; wait = true;
-      (async () => { const L = this.list.filter(x => x.vis && !x.b.hidden && !(hold && x.drawn && x.s.id !== O.style)), max = MOBILE ? 3 : 8; for (let q = 0; q < Math.min(max, L.length); q++) { const x = L[(this.at + q) % L.length]; const t = (n / 1000) % 7.6 + .2, c = await x.sc.load(t); if (st !== this.stage) return; x.sc.draw(t, c); x.c.getContext('2d').drawImage(st.cv, 0, 0); x.drawn = true; } this.at = L.length ? (this.at + Math.min(max, L.length)) % L.length : 0; })().catch(() => { }).finally(() => { wait = false; });
+      if (st !== this.stage) return; this.raf = requestAnimationFrame(f); if (wait || n - this.last < (MOBILE ? 160 : 66) || S.busy || loading || TO.wait || document.hidden) return; const hold = !audio.paused; this.last = n; wait = true;
+      (async () => { const L = this.list.filter(x => x.vis && !x.b.hidden && !(hold && x.drawn && x.s.id !== O.style)), max = MOBILE ? 1 : 8; for (let q = 0; q < Math.min(max, L.length); q++) { const x = L[(this.at + q) % L.length]; const t = (n / 1000) % 7.6 + .2, c = await x.sc.load(t); if (st !== this.stage) return; x.sc.draw(t, c); x.c.getContext('2d').drawImage(st.cv, 0, 0); x.drawn = true; } this.at = L.length ? (this.at + Math.min(max, L.length)) % L.length : 0; })().catch(() => { }).finally(() => { wait = false; });
     }; this.raf = requestAnimationFrame(f);
   },
 };
@@ -292,7 +297,7 @@ function schedule() { // 缺什麼就講
 function newPlan() { S.dirty = true; stopPlay(); schedule(); clearTimeout(pend); if (!loading) pend = setTimeout(build, 180); }
 async function build() {
   if (loading || hard()) return; if (!S.music || !S.items.some(i => i.ready)) { S.plan = null; S.dirty = false; $('tlWrap').hidden = true; schedule(); return; }
-  if (O.autoStyle && !S.autoDone && !S.userStyle && S.items.filter(i => i.ready && !i.bad).length >= 2 && autoPick()) return;
+  if (O.autoStyle && !S.autoDone && !S.userStyle && S.items.filter(i => i.ready && !i.bad).length >= 2) { let ok = null; try { ok = autoPick(); } catch (e) { S.autoDone = true; console.warn(e); } if (ok) return; }
   S.items.forEach((it, i) => it.idx = i); const plan = makePlan(S.A, S.items, curOpt()); if (!plan) return; S.plan = plan; S.dirty = false; if (S.keep == null) S.shot = -1;
   const ready = S.items.filter(i => i.ready && !i.bad).length, n = plan.blocks.length, vs = S.items.filter(i => i.ready && i.type === 'video' && !plan.unused.includes(i.id)).reduce((a, i) => a + i.dur, 0); $('pState').textContent = `${n} 段` + (S.blocks ? '（自己調過）' : '');
   $('pInfo').textContent = `${S.A.dur.toFixed(1)} 秒、${n} 段` + (vs ? `（影片共 ${mmss(vs)} 分配進來）` : '') + (plan.unused.length ? `，${ready} 個素材裡有 ${plan.unused.length} 個沒用到（灰色的）` : `，${ready} 個素材全用上了`) + (plan.passes > 1 ? `。素材比較少，會重複出現約 ${plan.passes} 次` : plan.shortV ? '。影片總長比音樂短很多，有些會放慢再停住，多放幾個會更好看' : plan.longest > 12 ? `。素材比較少，最長的一段會播 ${plan.longest.toFixed(0)} 秒，多放幾個會更好看` : '') + '。';

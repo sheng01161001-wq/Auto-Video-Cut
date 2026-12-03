@@ -1,5 +1,5 @@
 // 讀照片／影片：尺寸、拍攝時間、清晰度、重點位置、影片精華
-import { Input, ALL_FORMATS, BlobSource, CanvasSink, EncodedPacketSink } from './lib/mediabunny.min.mjs?v=2.2';
+import { Input, ALL_FORMATS, BlobSource, CanvasSink, EncodedPacketSink } from './lib/mediabunny.min.mjs?v=2.3';
 
 export const isAudio = f => /\.(mp3|wav|m4a|aac|flac|ogg|oga|opus|wma|aiff?)$/i.test(f.name) || /^audio\//.test(f.type);
 export const isVideo = f => !isAudio(f) && (/^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|mkv|avi|mts|3gp|ts)$/i.test(f.name));
@@ -53,7 +53,7 @@ export async function bitmap(file, maxEdge) {
 let heicStuck = false;
 async function heicToJpg(file) {
   if (heicStuck) throw new Error("卡住");
-  const { heicTo } = await import('./lib/heic-to.mjs?v=2.2'); let tm;
+  const { heicTo } = await import('./lib/heic-to.mjs?v=2.3'); let tm;
   const b = await Promise.race([heicTo({ blob: file, type: 'bitmap' }), new Promise((_, no) => { tm = setTimeout(() => { heicStuck = true; no(new Error('太久')); }, 60000); })]).finally(() => clearTimeout(tm));
   try { const k = Math.min(1, 2400 / Math.max(b.width, b.height)), c = new OffscreenCanvas(Math.max(1, Math.round(b.width * k)), Math.max(1, Math.round(b.height * k))), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, c.width, c.height); return await c.convertToBlob({ type: 'image/jpeg', quality: .93 }); }
   finally { b.close(); }
@@ -77,6 +77,7 @@ async function loadPhoto(it, onP) {
   it.weak = !!it.why; it.score = Math.min(1, s.sharp) * .6 + s.con + s.col * .5 - (it.weak ? 1 : 0);
 }
 export function openVideo(file) { return new Input({ formats: ALL_FORMATS, source: new BlobSource(file) }); }
+const MOB = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
 async function loadVideo(it, onP, alive) {
   const inp = openVideo(it.file); let iter;
   try {
@@ -88,19 +89,19 @@ async function loadVideo(it, onP, alive) {
     try { const m = await inp.getMetadataTags(); it.date = m?.date ? +new Date(m.date) : 0; } catch { }
     it.date = it.date || it.file.lastModified || 0;
     it.hasAudio = !!(await inp.getPrimaryAudioTrack().catch(() => null));
-    const n = Math.min(60, Math.max(4, Math.round(it.dur * 3))), gap = it.dur / n; let ts = [];
+    const n = MOB ? Math.min(16, Math.max(4, Math.round(it.dur * 1.2))) : Math.min(60, Math.max(4, Math.round(it.dur * 3))), gap = it.dur / n; let ts = [], keyOnly = false;   // 手機看少一點，比較快
     for (let i = 0; i < n; i++) ts.push(it.t00 + Math.min(it.dur - .05, (i + .5) * gap));
-    if (gap > 1.2) { // 很長的影片只看關鍵畫面，比較快
-      const ps = new EncodedPacketSink(tr), k = []; for (const t of ts) { const p = await ps.getKeyPacket(t); if (p && (!k.length || p.timestamp > k[k.length - 1])) k.push(p.timestamp); } if (k.length >= 3) ts = k;
+    if (gap > (MOB ? .45 : 1.2)) { // 很長的影片（手機幾乎都）只看關鍵畫面，解碼快很多
+      const ps = new EncodedPacketSink(tr), k = []; for (const t of ts) { const p = await ps.getKeyPacket(t); if (p && (!k.length || p.timestamp > k[k.length - 1])) k.push(p.timestamp); } if (k.length >= 3) { ts = k; keyOnly = true; }
     }
-    const kk = 320 / Math.max(it.w, it.h), sink = new CanvasSink(tr, { width: Math.max(16, Math.round(it.w * kk)), height: Math.max(16, Math.round(it.h * kk)), fit: 'fill', poolSize: 2 });
+    const kk = (MOB ? 240 : 320) / Math.max(it.w, it.h), sink = new CanvasSink(tr, { width: Math.max(16, Math.round(it.w * kk)), height: Math.max(16, Math.round(it.h * kk)), fit: 'fill', poolSize: 2 });
     const S = []; let pg = null, i = 0, bestV = -1e9, fx = 0, fy = 0;
     iter = sink.canvasesAtTimestamps(ts);
     for await (const r of iter) {
       if (alive && !alive()) break;
       const t = ts[i++]; onP?.(i / ts.length); if (!r) continue;
       const c = r.canvas, s = stats(c, c.width, c.height), x = ctx2d(32, 32); x.drawImage(c, 0, 0, 32, 32); const g = gray(x.getImageData(0, 0, 32, 32).data);
-      let mv = 0; if (pg) { for (let k = 0; k < 1024; k++) mv += Math.abs(g[k] - pg[k]); mv /= 1024; } const jump = !!pg && mv > .2 && gap < 1.2; pg = g;
+      let mv = 0; if (pg) { for (let k = 0; k < 1024; k++) mv += Math.abs(g[k] - pg[k]); mv /= 1024; } const jump = !!pg && mv > .2 && gap < 1.2 && !keyOnly;   // 只看關鍵畫面時間隔不一，不判斷剪接點 pg = g;
       const q = Math.min(1, s.sharp) * .5 + s.con * .8 + s.col * .4 - (s.bri < .08 || s.bri > .97 ? 1 : 0);
       S.push({ t: t - it.t00, q, mv: jump ? 0 : mv, jump }); fx += s.focus[0]; fy += s.focus[1];
       if (q > bestV) { bestV = q; it.thumb = thumb(c, c.width, c.height); }
