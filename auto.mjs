@@ -1,5 +1,5 @@
 // 一鍵成片：看音樂快慢、素材明暗冷暖，自動挑套路（模板＋濾鏡＋氛圍）
-import { rng } from './plan.mjs?v=2.6';
+import { rng } from './plan.mjs?v=2.7';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 

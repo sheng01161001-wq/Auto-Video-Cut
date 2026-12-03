@@ -1,17 +1,17 @@
 // CINORA（原「自動剪片」）：主流程與畫面
-import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=2.6';
-import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=2.6';
-import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=2.6';
-import { STYLES, CATS, styleOf, effStyle, TRN_NAME, NEW_TRN, LOOK_NAME, PART_NAME, FILTERS } from './styles.mjs?v=2.6';
-import { makePlan } from './plan.mjs?v=2.6';
-import { Stage, Scene } from './stage.mjs?v=2.6';
-import { setupLyrics } from './lyricui.mjs?v=2.6';
-import { chroma, findChorus } from './chorus.mjs?v=2.6';
-import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=2.6';
-import { loadFonts } from './text.mjs?v=2.6';
-import { pickRecipe } from './auto.mjs?v=2.6';
-import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=2.6';
-const VERSION = '2.6';
+import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=2.7';
+import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=2.7';
+import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=2.7';
+import { STYLES, CATS, styleOf, effStyle, TRN_NAME, NEW_TRN, LOOK_NAME, PART_NAME, FILTERS } from './styles.mjs?v=2.7';
+import { makePlan } from './plan.mjs?v=2.7';
+import { Stage, Scene } from './stage.mjs?v=2.7';
+import { setupLyrics } from './lyricui.mjs?v=2.7';
+import { chroma, findChorus } from './chorus.mjs?v=2.7';
+import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=2.7';
+import { loadFonts } from './text.mjs?v=2.7';
+import { pickRecipe } from './auto.mjs?v=2.7';
+import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=2.7';
+const VERSION = '2.7';
 // 手機常留著舊版網頁畫面、卻抓到新版程式，會卡住沒反應 → 自動重新載入一次最新版
 { const hv = document.querySelector('meta[name=app-ver]')?.content; if (hv !== VERSION) { let done = ''; try { done = sessionStorage.getItem('autocut.reloadFor') || ''; sessionStorage.setItem('autocut.reloadFor', VERSION); } catch { } if (done !== VERSION && !location.search.includes('v=' + VERSION)) { location.replace(location.pathname + '?v=' + VERSION + '&t=' + Date.now()); throw new Error('換成新版中'); } } }
 // 出錯時直接在畫面上講，不要安靜卡住

@@ -1,6 +1,6 @@
 // 排剪輯：依節拍和能量決定在哪裡切、放哪個素材、怎麼轉場
-import { effStyle } from './styles.mjs?v=2.6';
-import { energyAt } from './beat.mjs?v=2.6';
+import { effStyle } from './styles.mjs?v=2.7';
+import { energyAt } from './beat.mjs?v=2.7';
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const pickW = (r, list) => { let s = list.reduce((a, x) => a + x[1], 0) * r(); for (const x of list) if ((s -= x[1]) < 0) return x[0]; return list[list.length - 1][0]; };
@@ -8,6 +8,24 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const shuffle = (a, r) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const MIN = 0.28;
 let UID = 0;
+// 轉場變化：同一個轉場不連續出現、直接切最多連 2 次、每次排版另外加 3 種同調性的轉場；同一支影片切下一小段也偶爾加短轉場
+const FAST_X = ['zblur', 'streak', 'chroma', 'shake', 'whip', 'zoom', 'flash', 'glitch', 'stretch', 'spin'], SOFT_X = ['fade', 'blur', 'leak', 'noise', 'lens', 'frost', 'double', 'burn', 'push', 'rays'];
+const QUICK_F = ['zoom', 'whip', 'flash', 'zblur', 'shake', 'chroma'], QUICK_S = ['fade', 'blur', 'double', 'leak'];
+function trPicker(st, opt, r) {
+  const only = opt.trans === 'cut' ? 'cut' : opt.trSel && opt.trSel !== 'mix' ? 'own' : '', soft = st.pace > 1.4, q = soft ? QUICK_S : QUICK_F;
+  const extra = only ? [] : shuffle((soft ? SOFT_X : FAST_X).filter(x => !st.trans.some(t => t[0] === x)), r).slice(0, 3), recent = []; let cuts = 0;
+  return {
+    pick(drop, sub) {
+      if (only === 'cut') return 'cut';
+      if (only) return sub ? 'cut' : drop ? st.drop[Math.floor(r() * st.drop.length)] : pickW(r, st.trans);   // 自己選了某個轉場：照選的
+      let ty = 'cut';
+      if (sub) { if (cuts < 2 && r() < .5) return 'cut'; for (let n = 0; n < 6; n++) { ty = q[Math.floor(r() * q.length)]; if (!recent.includes(ty)) break; } return ty; }
+      for (let n = 0; n < 8; n++) { ty = drop ? st.drop[Math.floor(r() * st.drop.length)] : extra.length && r() < .28 ? extra[Math.floor(r() * extra.length)] : pickW(r, st.trans); if (ty === 'cut' ? cuts < 2 : !recent.includes(ty)) break; }
+      return ty;
+    },
+    note(ty) { if (ty === 'cut') cuts++; else { cuts = 0; recent.push(ty); if (recent.length > 2) recent.shift(); } },
+  };
+}
 
 /** 依節拍切成一格一格；k 越大每格越長 */
 function cutSlots(A, st, k) {
@@ -35,7 +53,7 @@ function cutSlots(A, st, k) {
   return cuts.map((t, i) => [t, i + 1 < cuts.length ? cuts[i + 1] : dur]);
 }
 /** 影片裡挑一段最精彩、還沒用過的 */
-function takeSegment(it, len, used, r) {
+function takeSegment(it, len, used, r, nz = .04) {
   const u = used.get(it.id) || []; used.set(it.id, u);
   if (it.dur <= len + 0.05) { u.push([0, it.dur]); return 0; }
   const S = it.samples || [], step = Math.max(0.1, (it.dur - len) / 80), m0 = Math.min(0.25, (it.dur - len) / 4);
@@ -45,7 +63,7 @@ function takeSegment(it, len, used, r) {
     let v = n ? s / n : 0.3;
     for (const [p, q] of u) { const ov = Math.min(q, a + len) - Math.max(p, a); if (ov > 0) v -= 0.5 + 1.2 * ov / len; else if (Math.min(Math.abs(a - q), Math.abs(p - a - len)) < 0.5) v -= 0.1; }
     if ((it.scenes || []).some(c => c > a + 0.1 && c < a + len - 0.1)) v -= 0.35;   // 中間有別的剪接點
-    v += r() * 0.04; if (v > bv) { bv = v; best = a; }
+    v += r() * nz; if (v > bv) { bv = v; best = a; }
   }
   u.push([best, best + len]); return best;
 }
@@ -68,8 +86,8 @@ function makeLayer(it, len, n, st, opt, used, r) {
   const L = { it, id: it.id, len, uid: ++UID }, ar = opt.W / opt.H;
   const z = st.kb * (0.7 + .6 * r()), zin = (n + (r() < .5 ? 1 : 0)) % 2 === 0;
   L.z = zin ? [1.02, 1.02 + z] : [1.02 + z, 1.02];
-  if (it.type === 'video') { setVideo(L, st, used, r); L.z = [1, 1 + z * .35]; }
-  L.pan = [(r() - .5) * .5, (r() - .5) * .5]; L.flip = r() < .5 ? 1 : -1;
+  L.pan = [(r() - .5) * .5, (r() - .5) * .5];
+  if (it.type === 'video') { setVideo(L, st, used, r); const m = Math.floor(r() * 4); L.z = m === 0 ? [1, 1 + z * .6] : m === 1 ? [1 + z * .6, 1] : m === 2 ? [1.12, 1.12] : [1.03, 1.03 + z * .25]; if (m === 2) L.pan = [(r() < .5 ? -1 : 1) * .9, (r() - .5) * .3]; } L.flip = r() < .5 ? 1 : -1;
   const keep = keepOf(it, ar);
   L.fit = opt.fit === 'fill' ? 'cover' : opt.fit === 'full' ? (keep > .97 ? 'cover' : 'blur') : keep >= .6 ? 'cover' : (it.type === 'photo' && len > 1.3 && n % 2 === 0 && r() < .5 ? 'pan' : 'blur');
   return L;
@@ -121,7 +139,7 @@ function repeatPlan(A, items, opt) {
     let j = queue.findIndex(u => !avoid.includes(u.it.id)); if (j < 0 || j > 3 || ord === 'mine') j = 0;
     return queue.splice(j, 1)[0];
   };
-  const used = new Map(), seen = new Map(), shots = []; let lastKind = '', lastIds = [];
+  const used = new Map(), seen = new Map(), shots = [], TP = trPicker(st, opt, r); let lastIds = [];
   slots.forEach(([t0, t1], i) => {
     const len = t1 - t0, drop = i > 0 && A.drops.some(d => Math.abs(d - t0) < 0.08), layers = [], ids = [];
     for (let c = 0; c < groups[i]; c++) {
@@ -137,12 +155,10 @@ function repeatPlan(A, items, opt) {
     let tr = { type: 'cut', d: 0, dir: [1, 0], rnd: 0 };
     if (i > 0) {
       const prevLen = slots[i - 1][1] - slots[i - 1][0], e = energyAt(A, t0 + .2);
-      let ty = drop ? st.drop[Math.floor(r() * st.drop.length)] : pickW(r, st.trans);
-      if (!drop && ty !== 'cut' && ty === lastKind) ty = pickW(r, st.trans);
-      if (opt.trans === 'cut') ty = 'cut';
-      if (Math.min(len, prevLen) < 0.34 && !['flash', 'glitch'].includes(ty)) ty = 'cut';
+      let ty = TP.pick(drop, false);
+      if (Math.min(len, prevLen) < 0.34 && !['flash', 'glitch', 'shake'].includes(ty)) ty = 'cut'; TP.note(ty);
       const d = ty === 'cut' ? 0 : Math.min(st.td * (drop ? 1.25 : 1) * (e > .75 ? .85 : 1.1), Math.min(len, prevLen) * .6);
-      const s = r() < .5 ? 1 : -1; tr = { type: ty, d, dir: r() < (ar < 1 ? .5 : .75) ? [s, 0] : [0, s], rnd: r() }; lastKind = ty;
+      const s = r() < .5 ? 1 : -1; tr = { type: ty, d, dir: r() < (ar < 1 ? .5 : .75) ? [s, 0] : [0, s], rnd: r() };
     }
     shots.push({ t0, t1, layers, tr, drop });
   });
@@ -197,30 +213,30 @@ export function makePlan(A, items, opt) {
     const crowd = D / list.length < Math.max(.9, A.per * 1.6);
     for (let i = 0; i < list.length;) { const n = ar > 1.2 ? 3 : r() < .4 ? 3 : 2, part = list.slice(i, i + n), g = opt.grid !== false && blocks.length && part.length === n && part.every(x => gridable(x, ar)) && (crowd || r() < st.grid) && D / list.length * n > .7 ? n : 1; blocks.push({ its: list.slice(i, i + g) }); i += g; }
     while (blocks.length > cap) { let k = -1; blocks.forEach((b, i) => { if (!b.its.some(x => x.must) && (k < 0 || (b.its[0].score || 0) < (blocks[k].its[0].score || 0))) k = i; }); blocks.splice(k < 0 ? blocks.length - 1 : k, 1); }
-    const vid = b => b.its[0].type === 'video', jit = (opt.seed || 1) === 1 ? () => 1 : () => .75 + .5 * r(), w = blocks.map(b => (vid(b) ? Math.max(.6, b.its[0].dur) : PH * (b.its.length > 1 ? 1.35 : 1)) * jit()), lim = Math.min(Math.max(minL, Math.min(1, D / blocks.length * .55)), D / blocks.length), mn = blocks.map(b => Math.min(D / blocks.length, vid(b) ? Math.min(lim * 1.4, b.its[0].dur * 2) : lim)), sum = a => a.reduce((x, y) => x + y, 0);
+    const vid = b => b.its[0].type === 'video', jit = (opt.seed || 1) === 1 ? () => 1 : () => .5 + 1.1 * r(), w = blocks.map(b => (vid(b) ? Math.max(.6, b.its[0].dur) : PH * (b.its.length > 1 ? 1.35 : 1)) * jit()), lim = Math.min(Math.max(minL, Math.min(1, D / blocks.length * .55)), D / blocks.length), mn = blocks.map(b => Math.min(D / blocks.length, vid(b) ? Math.min(lim * 1.4, b.its[0].dur * 2) : lim)), sum = a => a.reduce((x, y) => x + y, 0);
     let mx = blocks.map(b => vid(b) ? b.its[0].dur : PH * 2.6); if (sum(mx) < D) mx = blocks.map(b => vid(b) ? b.its[0].dur / .5 : PH * 4); if (sum(mx) < D) mx = blocks.map(b => vid(b) ? b.its[0].dur / .5 : Infinity); if (sum(mx) < D) mx = blocks.map(() => Infinity);
     edges = snap(A, share(D, w, mn, mx.map((m, i) => Math.max(m, mn[i]))), D);
   }
-  const shots = [], out = [], soft = st.pace > 1.5; let lastKind = '', shortV = 0;
+  const shots = [], out = [], soft = st.pace > 1.5, re = (opt.seed || 1) !== 1, TP = trPicker(st, opt, r); let shortV = 0;
   blocks.forEach((b, bi) => {
     const t0 = bi ? edges[bi - 1] : 0, t1 = bi < blocks.length - 1 ? edges[bi] : D, len = t1 - t0, it = b.its[0], isV = it.type === 'video', from = shots.length;
-    const target = clamp(({ slow: 1.6, fast: .62 }[opt.pace] || 1) * st.pace * 2, 1.1, 5), many = b.its.length === 1 && (isV ? it.dur > len * 1.05 && (!soft || len > 8) : len > 6);
+    const target = clamp(({ slow: 1.6, fast: .62 }[opt.pace] || 1) * st.pace * 2 * (re ? .65 + .75 * r() : 1), 1.1, 5), many = b.its.length === 1 && (isV ? it.dur > len * 1.05 && (!soft || len > 8) : len > 6);
     const parts = many ? splitBlock(A, t0, t1, isV ? target : Math.max(target, 3.5)) : [[t0, t1]];
     parts.forEach(([a, z], k) => {
       const pl = z - a, drop = a > 0 && A.drops.some(d => Math.abs(d - a) < .08), layers = b.its.map(x => makeLayer(x, pl, k, { ...st, ramp: 0 }, opt, new Map(), r)), L = layers[0];
       if (isV) {
         L.speed = 1; L.hold = 0; L.ramp = false; const ws = it.dur * (a - t0) / len, we = it.dur * (z - t0) / len, room = we - ws; // 這一小段在影片裡能用的範圍（照順序、不重疊）
-        if (it.dur >= len) { const ramp = pl > .7 && r() < st.ramp && room > pl * 1.2, need = srcLen(pl, ramp); L.ramp = ramp && need <= room; const nd = L.ramp ? need : pl; L.in = ws + takeSegment({ ...it, dur: Math.max(nd, room), samples: (it.samples || []).map(s => ({ t: s.t - ws, s: s.s })), scenes: (it.scenes || []).map(c => c - ws) }, nd, new Map(), r); }
+        if (it.dur >= len) { const ramp = pl > .7 && r() < st.ramp && room > pl * 1.2, need = srcLen(pl, ramp); L.ramp = ramp && need <= room; const nd = L.ramp ? need : pl; L.in = ws + takeSegment({ ...it, dur: Math.max(nd, room), samples: (it.samples || []).map(s => ({ t: s.t - ws, s: s.s })), scenes: (it.scenes || []).map(c => c - ws) }, nd, new Map(), r, re ? .35 : .04); }
         else { L.speed = clamp(it.dur / (len + .05), .4, 1); L.in = ws * 1; if (it.dur / len < .4) { L.hold = 1; shortV++; } L.z = [1, 1.02 + Math.min(.12, len * .012)]; }
         if (parts.length > 1 && k % 2) L.z = [1.1, 1.1 + (L.z[1] - 1)];
       } else if (parts.length > 1) { const zz = [1.02, 1.28, 1.12][k % 3]; L.z = k % 2 ? [zz + .08, zz] : [zz, zz + .08]; L.pan = [(r() - .5) * 1.4, (r() - .5) * 1.4]; }
       if (layers.length > 1) layers.forEach((y, c) => { y.fit = 'cover'; y.cell = ar < 1 ? [0, c / layers.length, 1, 1 / layers.length] : [c / layers.length, 0, 1 / layers.length, 1]; y.delay = bi ? Math.min(.16, pl * .16) * c : 0; y.side = c % 2 ? 1 : -1; });
       else if (st.frame && (st.frame === 3 || (!isV && (st.frame === 2 || bi % 3 !== 2)))) { L.frame = st.frame; L.rot = (r() - .5) * .12; }
       let tr = { type: 'cut', d: 0, dir: [1, 0], rnd: 0 };
-      if (shots.length && k === 0) {
-        const pv = shots[shots.length - 1], pLen = pv.t1 - pv.t0, e = energyAt(A, a + .2); let ty = drop ? st.drop[Math.floor(r() * st.drop.length)] : pickW(r, st.trans); if (!drop && ty !== 'cut' && ty === lastKind) ty = pickW(r, st.trans);
-        if (opt.trans === 'cut') ty = 'cut'; if (Math.min(pl, pLen) < .34 && !['flash', 'glitch'].includes(ty)) ty = 'cut';
-        const d = ty === 'cut' ? 0 : Math.min(st.td * (drop ? 1.25 : 1) * (e > .75 ? .85 : 1.1), Math.min(pl, pLen) * .6), s = r() < .5 ? 1 : -1; tr = { type: ty, d, dir: r() < (ar < 1 ? .5 : .75) ? [s, 0] : [0, s], rnd: r() }; lastKind = ty;
+      if (shots.length) {   // k > 0：同一支影片切下一小段，偶爾加短轉場
+        const pv = shots[shots.length - 1], pLen = pv.t1 - pv.t0, e = energyAt(A, a + .2); let ty = TP.pick(drop, k > 0);
+        if (Math.min(pl, pLen) < .34 && !['flash', 'glitch', 'shake'].includes(ty)) ty = 'cut'; TP.note(ty);
+        const d = ty === 'cut' ? 0 : Math.min(st.td * (drop ? 1.25 : 1) * (e > .75 ? .85 : 1.1) * (k ? .7 : 1), Math.min(pl, pLen) * .6), s = r() < .5 ? 1 : -1; tr = { type: ty, d, dir: r() < (ar < 1 ? .5 : .75) ? [s, 0] : [0, s], rnd: r() };
       }
       shots.push({ t0: a, t1: z, layers, tr, drop });
     });
