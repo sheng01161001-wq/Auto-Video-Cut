@@ -1,16 +1,17 @@
 // CINORA（原「自動剪片」）：主流程與畫面
-import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=2.1';
-import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=2.1';
-import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=2.1';
-import { STYLES, CATS, styleOf, effStyle, TRN_NAME, NEW_TRN, LOOK_NAME, PART_NAME, FILTERS } from './styles.mjs?v=2.1';
-import { makePlan } from './plan.mjs?v=2.1';
-import { Stage, Scene } from './stage.mjs?v=2.1';
-import { setupLyrics } from './lyricui.mjs?v=2.1';
-import { chroma, findChorus } from './chorus.mjs?v=2.1';
-import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=2.1';
-import { loadFonts } from './text.mjs?v=2.1';
-import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=2.1';
-const VERSION = '2.1';
+import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=2.2';
+import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=2.2';
+import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=2.2';
+import { STYLES, CATS, styleOf, effStyle, TRN_NAME, NEW_TRN, LOOK_NAME, PART_NAME, FILTERS } from './styles.mjs?v=2.2';
+import { makePlan } from './plan.mjs?v=2.2';
+import { Stage, Scene } from './stage.mjs?v=2.2';
+import { setupLyrics } from './lyricui.mjs?v=2.2';
+import { chroma, findChorus } from './chorus.mjs?v=2.2';
+import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=2.2';
+import { loadFonts } from './text.mjs?v=2.2';
+import { pickRecipe } from './auto.mjs?v=2.2';
+import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=2.2';
+const VERSION = '2.2';
 
 const $ = id => document.getElementById(id);
 const hard = () => S.busy && !S.lyBusy;   // 出片中才鎖住；聽歌時可以繼續調
@@ -23,7 +24,7 @@ const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('aut
 const copyCanvas = c => { const k = Math.min(1, 110 / Math.min(c.width, c.height)), d = el('canvas', { width: Math.round(c.width * k), height: Math.round(c.height * k) }); d.getContext('2d').drawImage(c, 0, 0, d.width, d.height); return d; };
 
 const S = { lyBusy: false, music: null, items: [], span: 'all', own: null, plan: null, A: null, sel: null, shot: -1, busy: false, seed: 1, hist: [], blocks: null, keep: null, nid: 1 };
-const O = Object.assign({ style: 'beat', ratio: '9:16', pace: 'auto', order: 'auto', repeat: false, fit: 'auto', fx: 'on', grid: true, autoPick: true, color: true, fade: true, loud: true, orig: 0, deco: true, ly: 'ktv', lFont: 'black', tFont: 'black', lCol: '#ffffff', lHi: '#d4ff3a', lPos: 'bottom', lSize: 1, q: MOBILE ? '720' : '1080', trans: 'all', trSel: '', lookSel: '', partSel: '', filt: '', lyAuto: true, lyNet: true }, mem.get('opt', {}));
+const O = Object.assign({ style: 'beat', ratio: '9:16', pace: 'auto', order: 'auto', repeat: false, fit: 'auto', fx: 'on', grid: true, autoPick: true, color: true, fade: true, loud: true, orig: 0, deco: true, ly: 'ktv', lFont: 'black', tFont: 'black', lCol: '#ffffff', lHi: '#d4ff3a', lPos: 'bottom', lSize: 1, q: MOBILE ? '720' : '1080', trans: 'all', trSel: '', lookSel: '', partSel: '', filt: '', autoStyle: true, lyAuto: true, lyNet: true }, mem.get('opt', {}));
 for (const k of ['tx', 'tf']) if (!O[k] || typeof O[k] !== 'object' || Array.isArray(O[k])) O[k] = {};
 O.title = ''; O.sub = ''; O.end = ''; if (!STYLES.some(s => s.id === O.style)) O.style = 'beat'; for (const k of ['lCol', 'lHi']) if (!/^#[0-9a-f]{6}$/i.test(O[k])) O[k] = '#ffffff';
 if (!mem.get('v13', 0)) { O.order = 'auto'; O.repeat = false; mem.set('v13', 1); }   // 1.3 起預設不重複
@@ -43,7 +44,7 @@ $('lvX').onclick = () => LV.stop?.();
 /* ---------- 音樂 ---------- */
 let mTok = 0;
 async function setMusic(f) {
-  const tok = ++mTok; stopPlay(); S.music = null; $('mName').textContent = f.name; $('mState').textContent = '讀取中…'; if (!S.items.some(i => !i.ready && !i.bad)) TO.show('讀取音樂、聽節拍中…'); $('mBox').hidden = true; schedule();
+  const tok = ++mTok; stopPlay(); S.music = null; S.autoDone = false; $('mName').textContent = f.name; $('mState').textContent = '讀取中…'; if (!S.items.some(i => !i.ready && !i.bad)) TO.show('讀取音樂、聽節拍中…'); $('mBox').hidden = true; schedule();
   try {
     const d = await decode(f); if (tok !== mTok) return; if (d.dur < 2) throw new Error('音樂太短（不到 2 秒）');
     if (d.dur > 900) throw new Error('音樂超過 15 分鐘，請先剪短');
@@ -174,6 +175,7 @@ addEventListener('drop', async e => {
 
 /* ---------- 設定 ---------- */
 const OPT = [
+  ['autoStyle', '放好素材自動挑套路', [[true, '開'], [false, '關（自己選風格）']]],
   ['ratio', '畫面比例', [['9:16', '直式 9:16'], ['16:9', '橫式 16:9'], ['1:1', '方形 1:1'], ['3:4', '3:4']]],
   ['pace', '剪輯速度', [['slow', '慢'], ['auto', '自動'], ['fast', '快']]],
   ['repeat', '素材不夠長時', [[false, '不重複（放慢、拉長）'], [true, '可以重複出現']]],
@@ -226,9 +228,9 @@ function txPanel(soft) {
 /* ---------- 特效（像剪映自己換）：轉場、畫面特效、氛圍、濾鏡 ---------- */
 const FXROWS = [
   ['trSel', '轉場', '全部片段都用這個轉場', [['', '跟風格'], ['mix', '🎲 隨機炫酷'], ...NEW_TRN.map(k => [k, '✨ ' + TRN_NAME[k]]), ...Object.keys(TRN_NAME).filter(k => !NEW_TRN.includes(k)).map(k => [k, TRN_NAME[k]])]],
-  ['lookSel', '畫面特效', '整支影片套的效果', [['', '跟風格'], ['none', '不要'], ...Object.entries(LOOK_NAME).map(([k, n]) => [k, (k === 'tealorange' || k === 'halation' ? '✨ ' : '') + n])]],
-  ['partSel', '氛圍', '畫面上飄的東西', [['', '跟風格'], ['none', '不要'], ...Object.entries(PART_NAME).map(([k, n]) => [k, (k === 'flare' || k === 'dust' ? '✨ ' : '') + n])]],
-  ['filt', '濾鏡', '調色', [['', '跟風格'], ...Object.entries(FILTERS).map(([k, v]) => [k, v[0]])]],
+  ['lookSel', '畫面特效', '整支影片套的效果', [['', '跟風格'], ['none', '不要'], ...Object.entries(LOOK_NAME).map(([k, n]) => [k, (['tealorange', 'halation', 'grid9', 'grid6'].includes(k) ? '✨ ' : '') + n])]],
+  ['partSel', '氛圍', '畫面上飄的東西', [['', '跟風格'], ['none', '不要'], ...Object.entries(PART_NAME).map(([k, n]) => [k, (['flare', 'dust', 'sweep'].includes(k) ? '✨ ' : '') + n])]],
+  ['filt', '濾鏡', '調色', [['', '跟風格'], ...Object.entries(FILTERS).map(([k, v]) => [k, (['hd', 'colorful', 'moody', 'afterglow', 'dusk', 'pinknight', 'autumn', 'backlight', 'wkw', 'milk'].includes(k) ? '✨ ' : '') + v[0]])]],
 ];
 let fxDemo = 0;
 async function demoTrans() { // 選了轉場：預覽跳到第一個轉場，慢慢播一次給你看（不出聲）
@@ -258,7 +260,7 @@ const thumbs = {
     try { this.stage?.dispose(); this.stage = new Stage(el('canvas'), W, H); } catch (e) { $('warn').hidden = false; $('warn').textContent = e.message; return; }
     const beats = []; for (let i = 1; i < 16; i++) beats.push({ t: i * .5, s: i % 2 ? .6 : 1, p: i % 4 }); const A = { dur: 8, bpm: 120, per: .5, beats, drops: [2, 6], energy: new Float32Array(801).fill(.85) };
     const src = { photo: async id => its.find(x => x.id === id).c, frame: async () => null, keepOnly: async () => { }, close() { }, st: new Map() };
-    if (!this.list.length) { $('styles').replaceChildren(...STYLES.map(s => { const c = el('canvas'), b = el('button', { className: 'stl', onclick: () => { if (hard() || O.style === s.id) return; O.style = s.id; applyLyr(s); mem.set('opt', O); this.mark(); newPlan(); } }, c, el('div', {}, el('b', { textContent: s.name }), el('small', { textContent: s.desc }))); this.list.push({ s, c, b }); return b; })); const io = new IntersectionObserver(es => { for (const e of es) { const x = this.list.find(l => l.b === e.target); if (x) x.vis = e.isIntersecting; } }); for (const x of this.list) io.observe(x.b); }
+    if (!this.list.length) { $('styles').replaceChildren(...STYLES.map(s => { const c = el('canvas'), b = el('button', { className: 'stl', onclick: () => { if (hard() || O.style === s.id) return; O.style = s.id; S.userStyle = true; $('autoMsg').textContent = '你自己選了風格；按「✨ 一鍵成片」會改回自動挑。'; applyLyr(s); mem.set('opt', O); this.mark(); newPlan(); } }, c, el('div', {}, el('b', { textContent: s.name }), el('small', { textContent: s.desc }))); this.list.push({ s, c, b }); return b; })); const io = new IntersectionObserver(es => { for (const e of es) { const x = this.list.find(l => l.b === e.target); if (x) x.vis = e.isIntersecting; } }); for (const x of this.list) io.observe(x.b); }
     for (const x of this.list) { x.c.width = W; x.c.height = H; const opt = { style: x.s.id, W, H, repeat: true, order: 'mine', seed: 7, fit: 'auto', tFont: 'black', fadeIn: false, fadeOut: false, tx: txOf(x.s), tf: tfOf(x.s), lyrics: x.s.lyr ? demoLy(x.s.lyr) : null }; x.sc = new Scene({ stage: this.stage, plan: makePlan(A, its, opt), A, opt, sources: src }); x.drawn = false; }
     this.mark(); this.go();
   },
@@ -290,6 +292,7 @@ function schedule() { // 缺什麼就講
 function newPlan() { S.dirty = true; stopPlay(); schedule(); clearTimeout(pend); if (!loading) pend = setTimeout(build, 180); }
 async function build() {
   if (loading || hard()) return; if (!S.music || !S.items.some(i => i.ready)) { S.plan = null; S.dirty = false; $('tlWrap').hidden = true; schedule(); return; }
+  if (O.autoStyle && !S.autoDone && !S.userStyle && S.items.filter(i => i.ready && !i.bad).length >= 2 && autoPick()) return;
   S.items.forEach((it, i) => it.idx = i); const plan = makePlan(S.A, S.items, curOpt()); if (!plan) return; S.plan = plan; S.dirty = false; if (S.keep == null) S.shot = -1;
   const ready = S.items.filter(i => i.ready && !i.bad).length, n = plan.blocks.length, vs = S.items.filter(i => i.ready && i.type === 'video' && !plan.unused.includes(i.id)).reduce((a, i) => a + i.dur, 0); $('pState').textContent = `${n} 段` + (S.blocks ? '（自己調過）' : '');
   $('pInfo').textContent = `${S.A.dur.toFixed(1)} 秒、${n} 段` + (vs ? `（影片共 ${mmss(vs)} 分配進來）` : '') + (plan.unused.length ? `，${ready} 個素材裡有 ${plan.unused.length} 個沒用到（灰色的）` : `，${ready} 個素材全用上了`) + (plan.passes > 1 ? `。素材比較少，會重複出現約 ${plan.passes} 次` : plan.shortV ? '。影片總長比音樂短很多，有些會放慢再停住，多放幾個會更好看' : plan.longest > 12 ? `。素材比較少，最長的一段會播 ${plan.longest.toFixed(0)} 秒，多放幾個會更好看` : '') + '。';
@@ -392,6 +395,29 @@ async function exportVideo() {
   finally { w?.terminate(); try { wl?.release(); } catch { } LV.off(); S.busy = false; $('bOut').textContent = '輸出影片'; schedule(); itemBar(); if (S.dirty) newPlan(); }
 }
 $('bOut').onclick = exportVideo;
+/* ---------- 一鍵成片：自動挑套路（模板＋濾鏡＋氛圍）再出片 ---------- */
+let autoSeed = 1;
+function autoPick(reroll) {
+  const A = S.A || S.music?.A; if (!A || !S.items.some(i => i.ready && !i.bad)) return null;
+  if (reroll) autoSeed++;
+  const p = pickRecipe(A, S.items, { lyr: !!S.ly?.cues?.length, seed: autoSeed, avoid: reroll ? O.style : '' }), st = styleOf(p.style);
+  Object.assign(O, { style: p.style, filt: p.filt || '', partSel: p.part || '', lookSel: '', trSel: '', trans: 'all', color: true }); applyLyr(st); mem.set('opt', O);
+  S.autoDone = true; S.userStyle = false; S.blocks = null; S.hist = []; thumbs.mark(); fxPanel(); opts(); newPlan();
+  $('autoMsg').textContent = `✨ 自動選了「${st.name}」` + (p.filt ? `＋濾鏡「${FILTERS[p.filt][0]}」` : '') + (p.part ? `＋氛圍「${PART_NAME[p.part]}」` : '') + `（音樂節奏${p.tempo}；${p.why}）`;
+  return p;
+}
+$('bReroll').onclick = () => { if (hard()) return; if (!autoPick(true)) { TO.show('先把音樂和照片影片丟進來'); setTimeout(() => TO.hide(), 2600); } };
+$('bAuto').onclick = async () => {
+  if (hard() || S.oneTap) return;
+  if (!S.music || !S.items.some(i => i.ready && !i.bad)) { TO.show('先把音樂和照片影片丟進來，再按一鍵成片'); setTimeout(() => TO.hide(), 2600); return; }
+  S.oneTap = true; $('bAuto').disabled = true; $('bAuto').textContent = '✨ 挑套路、剪輯中…';
+  try {
+    if (!S.autoDone || S.userStyle) autoPick();
+    let n = 0; for (; n < 3000 && S.music && (S.dirty || loading || !S.plan || S.busy); n++) { if (S.lyBusy) $('bAuto').textContent = '✨ 等歌詞聽完就自動出片…'; if (!S.dirty && !loading && !S.plan && n > 25) break; await new Promise(r => setTimeout(r, 200)); }
+    schedule(); if (!$('bOut').disabled) { $('sPrev').scrollIntoView({ behavior: 'smooth' }); await exportVideo(); }
+    else TO.show(!S.music ? '音樂被換掉了，請再按一次' : !S.plan ? '素材排不出剪輯，請換幾張照片影片再試' : '還在忙（聽歌詞或讀素材），等一下再按一次', true);
+  } finally { S.oneTap = false; $('bAuto').disabled = false; $('bAuto').textContent = '✨ 一鍵成片'; }
+};
 addEventListener('beforeunload', e => { if (S.busy) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- 開始 ---------- */

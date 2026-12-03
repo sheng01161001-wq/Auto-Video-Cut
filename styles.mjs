@@ -2,8 +2,8 @@
 // trans：[轉場, 比重]；drop：重拍點用的轉場；look 畫面效果、part 飄落粒子、deco 邊框裝飾、frame 照片外框
 // grade：sat 飽和、con 對比、temp 冷暖、fade 褪色、sh/hi 暗部亮部染色
 const G = o => ({ sat: 1, con: 1, temp: 0, fade: 0, bri: 0, sh: [0, 0, 0], hi: [0, 0, 0], ...o });
-export const LOOK = { comic: 1, sketch: 2, neon: 3, pixel: 4, duo: 5, mirror: 6, kaleido: 7, tri: 8, pop: 9, fisheye: 10, cctv: 11, water: 12, ink: 13, oil: 14, thermal: 15, prism: 16, led: 17, mini: 18, old: 19, soft: 20, tealorange: 21, halation: 22 };
-export const PART = { snow: 1, heart: 2, confetti: 3, bokeh: 4, sparkle: 5, rain: 6, petal: 7, ember: 8, bubble: 10, speed: 11, rays: 12, flare: 13, dust: 14 };
+export const LOOK = { comic: 1, sketch: 2, neon: 3, pixel: 4, duo: 5, mirror: 6, kaleido: 7, tri: 8, pop: 9, fisheye: 10, cctv: 11, water: 12, ink: 13, oil: 14, thermal: 15, prism: 16, led: 17, mini: 18, old: 19, soft: 20, tealorange: 21, halation: 22, grid9: 23, grid6: 24 };
+export const PART = { snow: 1, heart: 2, confetti: 3, bokeh: 4, sparkle: 5, rain: 6, petal: 7, ember: 8, bubble: 10, speed: 11, rays: 12, flare: 13, dust: 14, sweep: 15 };
 export const TRANS = ['cut', 'fade', 'whip', 'zoom', 'spin', 'flash', 'black', 'glitch', 'leak', 'circle', 'blur', 'push', 'roll', 'doors', 'noise', 'strips', 'cube', 'flip', 'heart', 'star', 'ripple', 'pixel', 'clock', 'diag', 'swirl', 'tv', 'rays', 'tiles', 'stretch', 'bounce', 'lens', 'zblur', 'streak', 'burn', 'chroma', 'frost', 'double', 'shake'];
 export const CATS = [['beat', '卡點炫酷'], ['text', '文字模板'], ['mv', 'MV 歌詞'], ['love', '情感浪漫'], ['film', '電影質感'], ['retro', '復古懷舊'], ['vlog', 'Vlog 日常'], ['art', '藝術創意'], ['fest', '節慶主題']];
 const T = s => s.split(' ').map(x => { const [a, b] = x.split('*'); return [a, +b || 1]; });   // 'cut*4 whip' → [['cut',4],['whip',1]]
@@ -129,9 +129,9 @@ export const styleOf = id => STYLES.find(s => s.id === id) || STYLES[0];
 export const TRN_NAME = { cut: '直接切', fade: '淡入淡出', whip: '甩鏡', zoom: '推拉', spin: '旋轉', flash: '閃白', black: '黑場', glitch: '故障', leak: '漏光', circle: '圓形展開', blur: '模糊', push: '推移', roll: '上下捲', doors: '開門', noise: '雲霧溶解', strips: '百葉條', cube: '立體方塊', flip: '翻轉', heart: '愛心', star: '星星', ripple: '水波', pixel: '像素', clock: '時鐘掃', diag: '斜切', swirl: '漩渦', tv: '電視關機', rays: '光芒', tiles: '翻牌', stretch: '拉伸', bounce: '彈跳落下', lens: '散景泡泡', zblur: '衝鏡', streak: '光速拉絲', burn: '膠片燒灼', chroma: '色散', frost: '毛玻璃', double: '疊影', shake: '震屏' };
 export const NEW_TRN = ['lens', 'zblur', 'streak', 'burn', 'chroma', 'frost', 'double', 'shake'];
 const MIX = [...NEW_TRN, 'whip', 'zoom', 'spin', 'flash', 'glitch', 'ripple', 'swirl', 'leak'];
-export const LOOK_NAME = { tealorange: '青橘大片', halation: '膠片光暈', soft: '柔焦', mini: '移軸', prism: '稜鏡', neon: '霓虹描邊', fisheye: '魚眼', water: '水波', mirror: '鏡像', kaleido: '萬花筒', tri: '三分屏', pop: '普普四格', comic: '漫畫', sketch: '素描', ink: '水墨', oil: '油畫', duo: '雙色', pixel: '像素', led: 'LED 燈點', thermal: '熱感應', cctv: '監視器', old: '老電影' };
+export const LOOK_NAME = { tealorange: '青橘大片', halation: '膠片光暈', grid9: '九屏', grid6: '六屏', soft: '柔焦', mini: '移軸', prism: '稜鏡', neon: '霓虹描邊', fisheye: '魚眼', water: '水波', mirror: '鏡像', kaleido: '萬花筒', tri: '三分屏', pop: '普普四格', comic: '漫畫', sketch: '素描', ink: '水墨', oil: '油畫', duo: '雙色', pixel: '像素', led: 'LED 燈點', thermal: '熱感應', cctv: '監視器', old: '老電影' };
 const LOOK_A = { tealorange: .9, halation: .8, soft: .6, prism: .6, neon: .7, water: .5, fisheye: .55 };
-export const PART_NAME = { flare: '鏡頭光暈', dust: '膠片刮痕', bokeh: '光斑', sparkle: '星光', snow: '下雪', rain: '下雨', petal: '花瓣', heart: '愛心', confetti: '彩帶', ember: '火星', bubble: '泡泡', speed: '速度線', rays: '光束' };
+export const PART_NAME = { flare: '鏡頭光暈', dust: '膠片刮痕', sweep: '掃光', bokeh: '光斑', sparkle: '星光', snow: '下雪', rain: '下雨', petal: '花瓣', heart: '愛心', confetti: '彩帶', ember: '火星', bubble: '泡泡', speed: '速度線', rays: '光束' };
 export const FILTERS = {
   orig: ['原色', null],
   teal: ['青橘大片', G({ sat: 1.12, con: 1.14, sh: [-.03, .02, .05], hi: [.05, .015, -.04] }), 'tealorange'],
@@ -147,6 +147,16 @@ export const FILTERS = {
   forest: ['森林綠', G({ sat: 1.05, con: 1.06, sh: [-.02, .03, 0], hi: [0, .03, -.02] })],
   night: ['霓虹夜', G({ sat: 1.2, con: 1.12, temp: -.03, bri: -.03, sh: [.03, -.01, .07] })],
   bw: ['黑白', G({ sat: 0, con: 1.25 })],
+  hd: ['高清通透', G({ sat: 1.08, con: 1.14, bri: .02 })],
+  colorful: ['多彩世界', G({ sat: 1.45, con: 1.05 })],
+  moody: ['低調光影', G({ sat: .85, con: 1.22, bri: -.06, sh: [-.01, 0, .02] })],
+  afterglow: ['晚霞', G({ sat: 1.1, temp: .06, hi: [.06, .01, 0], sh: [.03, 0, .05] })],
+  dusk: ['暮色粉紫', G({ sat: 1.02, fade: .04, sh: [.04, -.01, .07], hi: [.05, 0, .03] })],
+  pinknight: ['冷夜粉橘', G({ sat: 1.08, con: 1.08, temp: -.02, sh: [0, 0, .06], hi: [.07, .02, -.02] })],
+  autumn: ['秋紋暖影', G({ sat: .9, temp: .07, fade: .05, hi: [.05, .02, -.04] })],
+  backlight: ['逆光綠葉', G({ sat: 1.05, con: .97, bri: .04, sh: [0, .02, 0], hi: [.02, .04, -.02] })],
+  wkw: ['港片墨綠', G({ sat: 1.05, con: 1.15, temp: .02, sh: [-.01, .05, .02], hi: [.06, .04, -.05] })],
+  milk: ['濃奶油', G({ sat: .85, con: .9, bri: .06, temp: .04, fade: .06, hi: [.03, .02, 0] })],
 };
 /** 套上自己換的轉場、畫面特效、氛圍、濾鏡（opt.trSel / lookSel / partSel / filt；空的＝跟風格） */
 export function effStyle(opt = {}) {
