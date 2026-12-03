@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="app-ver" content="2.5"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="app-ver" content="2.6"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>CINORA 剪輯與光影</title><meta name="description" content="CINORA：丟音樂、照片、影片，自動照節拍剪成一支短影片">
-<link rel="icon" href="icon-192.png?v=2.5"><link rel="apple-touch-icon" href="icon-192.png?v=2.5"><link rel="manifest" href="manifest.webmanifest?v=2.5"><meta name="theme-color" content="#0a0907">
-<link rel="stylesheet" href="style.css?v=2.5"></head><body>
-<header><img class="logo" src="icon-192.png?v=2.5" alt=""><div><h1><img class="word" src="logo-text.png" alt="CINORA 剪輯與光影" width="552" height="148"></h1><p>丟音樂＋照片影片，自動照節拍剪好，長度跟音樂一樣</p></div><button id="bHelp" class="ghost">怎麼用</button></header>
+<link rel="icon" href="icon-192.png?v=2.6"><link rel="apple-touch-icon" href="icon-192.png?v=2.6"><link rel="manifest" href="manifest.webmanifest?v=2.6"><meta name="theme-color" content="#0a0907">
+<link rel="stylesheet" href="style.css?v=2.6"></head><body>
+<header><img class="logo" src="icon-192.png?v=2.6" alt=""><div><h1><img class="word" src="logo-text.png" alt="CINORA 剪輯與光影" width="552" height="148"></h1><p>丟音樂＋照片影片，自動照節拍剪好，長度跟音樂一樣</p></div><button id="bHelp" class="ghost">怎麼用</button></header>
 <div id="warn" hidden></div><button id="upd" hidden></button>
 <main>
 <div class="left">
-<section id="sDrop"><label class="drop" id="drop"><input type="file" id="fAll" multiple accept="audio/*,video/*,image/*,.heic,.mkv,.flac,.m4a,.txt,.lrc,.srt" hidden><b>把音樂、照片、影片、歌詞一起丟進來</b><span>會自動分類；也可以用下面的按鈕分開選</span></label>
+<section id="sDrop"><label class="drop" id="drop"><input type="file" id="fAll" multiple accept="audio/*,video/*,image/*,.heic,.mkv,.flac,.m4a,.txt,.lrc,.srt" hidden><b>把音樂、照片、影片、歌詞一起丟進來</b><span>會自動分類；也可以用下面的按鈕分開選</span></label><p class="iosTip" hidden>📱 <b>iPhone：</b>選完影片右上角 ✓ 按<b>一次</b>就好，iPhone 要先轉檔，相簿會停住一下（十支約 1～2 分鐘），轉完會自己關掉。</p>
  <div class="row two" id="autoRow"><button id="bAuto" class="cta">✨ 一鍵成片</button><button id="bReroll" class="ghost">🎲 換套路</button></div><p id="autoMsg" class="dim">丟好音樂和照片影片，按「一鍵成片」：自動挑適合的模板、濾鏡、特效，剪好直接出片。</p></section>
 <section><h2><i>1</i>音樂<span id="mState" class="tag">還沒放</span></h2>
  <div class="row"><label class="btn"><input type="file" id="fMusic" accept="audio/*,video/*,.flac,.m4a,.mkv" hidden>選音樂檔</label><span id="mName" class="dim">MP3、WAV、M4A、FLAC，影片也可以（只取聲音）</span></div>
@@ -18,7 +18,7 @@
   <p class="dim" id="mInfo"></p></div></section>
 <section><h2><i>2</i>照片、影片<span id="iState" class="tag">0 個</span></h2>
  <div class="row"><label class="btn"><input type="file" id="fMedia" multiple accept="image/*,video/*,.heic,.mkv" hidden>加照片影片</label><label class="btn ghost pc"><input type="file" id="fDir" webkitdirectory hidden>整個資料夾</label><button id="bClear" class="ghost" hidden>全部清掉</button></div>
- <div id="grid"></div><div id="itemBar" hidden></div><p class="dim" id="iHint">點一下縮圖可以設「一定要用」、換順序或拿掉。</p></section>
+ <p class="iosTip" hidden>📱 <b>iPhone 選影片：</b>右上角 ✓ 按<b>一次</b>就好，然後等。iPhone 會先把影片轉檔，相簿畫面會停住、看起來像當機，短片一支約幾秒、十支約 1～2 分鐘，轉完相簿會自己關掉（一直按 ✓ 不會比較快）。想快一點：一次選 4～5 支；或先在「照片」App 把影片「儲存到檔案」，這裡改選「選擇檔案」就不用轉檔。</p><div id="grid"></div><div id="itemBar" hidden></div><p class="dim" id="iHint">點一下縮圖可以設「一定要用」、換順序或拿掉。</p></section>
 <section><h2><i>3</i>剪輯風格<span id="stName" class="tag"></span></h2><div id="cats" class="row tabs"></div><div id="styles"></div><div id="txBox" hidden></div><div id="fxBox"></div></section>
 <section id="sLy"><h2><i>4</i>歌詞與字型<span id="lyState" class="tag">沒有</span></h2>
  <textarea id="lyText" rows="5" placeholder="把歌詞貼在這裡，一句一行（也可以直接丟 .txt、.lrc、.srt 檔）"></textarea>
@@ -42,4 +42,4 @@
 <div id="toast" hidden role="status" aria-live="polite"><i></i><span id="toastT"></span></div>
 <div id="live" hidden><span id="lvDot"></span><div><b id="lvT"></b><small id="lvS"></small><div class="bar"><u id="lvB"></u></div></div><button id="lvX">停止</button></div>
 <div id="help" hidden><div><h2>怎麼用</h2><ol><li><b>放音樂</b>：整首歌會自動抓「副歌」那一段來做；想用整首按「整首」，想自己挑按「自己選」（在波形上拖拉，或照歌詞選從哪一句唱到哪一句）。歌詞會自動帶入（音樂檔裡有的、網路歌詞庫找得到的，找不到就自動聽歌辨識）。</li><li><b>放照片、影片</b>：可以一次選很多個。太暗、太糊、重複的會自動略過（想用就點縮圖按「一定要用」）。長影片會自動挑精彩的片段。</li><li><b>挑風格</b>：點會動的小圖就換，預覽馬上跟著變。「文字模板」（我的日常、旅行日記…）選了以後，下面可以直接改文字、換字型；「MV 歌詞」會一起套好歌詞樣式。</li><li><b>放歌詞</b>：貼上歌詞按「聽歌對時間」，會自動對好每個字；歌詞樣式、字型、顏色都可以選。</li><li><b>看預覽</b>：每個素材只出現一次，秒數自動分配到整首音樂。不喜歡按「自動重新分配」；想自己調，點下面的小格子，可以改第幾秒出現、長度、前後順序、換素材（電腦可以直接拖）。</li><li><b>輸出影片</b>：做好後按下載，手機會存到相簿。</li></ol><p>建議用電腦的 Chrome 或 Edge。iPhone 的 HEIC 照片可以直接丟，會自動轉換（第一張會先下載約 3 MB 的轉換程式）。</p><button id="bHelpX" class="cta">知道了</button></div></div>
-<script type="module" src="app.mjs?v=2.5"></script></body></html>
+<script type="module" src="app.mjs?v=2.6"></script></body></html>

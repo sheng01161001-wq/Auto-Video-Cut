@@ -1,17 +1,17 @@
 // CINORA（原「自動剪片」）：主流程與畫面
-import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=2.5';
-import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=2.5';
-import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=2.5';
-import { STYLES, CATS, styleOf, effStyle, TRN_NAME, NEW_TRN, LOOK_NAME, PART_NAME, FILTERS } from './styles.mjs?v=2.5';
-import { makePlan } from './plan.mjs?v=2.5';
-import { Stage, Scene } from './stage.mjs?v=2.5';
-import { setupLyrics } from './lyricui.mjs?v=2.5';
-import { chroma, findChorus } from './chorus.mjs?v=2.5';
-import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=2.5';
-import { loadFonts } from './text.mjs?v=2.5';
-import { pickRecipe } from './auto.mjs?v=2.5';
-import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=2.5';
-const VERSION = '2.5';
+import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=2.6';
+import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=2.6';
+import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=2.6';
+import { STYLES, CATS, styleOf, effStyle, TRN_NAME, NEW_TRN, LOOK_NAME, PART_NAME, FILTERS } from './styles.mjs?v=2.6';
+import { makePlan } from './plan.mjs?v=2.6';
+import { Stage, Scene } from './stage.mjs?v=2.6';
+import { setupLyrics } from './lyricui.mjs?v=2.6';
+import { chroma, findChorus } from './chorus.mjs?v=2.6';
+import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=2.6';
+import { loadFonts } from './text.mjs?v=2.6';
+import { pickRecipe } from './auto.mjs?v=2.6';
+import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=2.6';
+const VERSION = '2.6';
 // 手機常留著舊版網頁畫面、卻抓到新版程式，會卡住沒反應 → 自動重新載入一次最新版
 { const hv = document.querySelector('meta[name=app-ver]')?.content; if (hv !== VERSION) { let done = ''; try { done = sessionStorage.getItem('autocut.reloadFor') || ''; sessionStorage.setItem('autocut.reloadFor', VERSION); } catch { } if (done !== VERSION && !location.search.includes('v=' + VERSION)) { location.replace(location.pathname + '?v=' + VERSION + '&t=' + Date.now()); throw new Error('換成新版中'); } } }
 // 出錯時直接在畫面上講，不要安靜卡住
@@ -23,6 +23,7 @@ const hard = () => S.busy && !S.lyBusy;   // 出片中才鎖住；聽歌時可�
 const el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c.filter(x => x != null)); return e; };
 const mmss = s => { s = Math.floor(s + .05); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform))) document.querySelectorAll('.iosTip').forEach(e => e.hidden = false);   // iPhone 選影片會先轉檔，先講清楚
 const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
 const RATIO = { '9:16': [1080, 1920], '3:4': [1080, 1440], '1:1': [1080, 1080], '16:9': [1920, 1080] };
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('autocut.' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('autocut.' + k, JSON.stringify(v)); } catch { } }, del: k => { try { localStorage.removeItem('autocut.' + k); } catch { } } };

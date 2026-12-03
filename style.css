@@ -46,3 +46,4 @@ header img.logo{width:52px;height:52px;border-radius:12px;mix-blend-mode:screen}
 #fxBox{margin-top:14px;padding:12px 14px;border:1px solid var(--ln,#3a3226);border-radius:var(--r);background:var(--pn2)}#fxBox h3{margin:0 0 8px;color:var(--ac)}#fxBox h3 small{font-weight:400;font-size:13px}.fxop{display:block}.fxop>span{display:block;margin:6px 0 4px;font-weight:600}.tabs.fx{margin-bottom:2px}
 #autoRow{margin-top:10px}#autoRow .cta{margin-top:0;flex:2}#autoRow .ghost{flex:1}#autoMsg{margin:6px 0 0}
 #upd{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:60;background:var(--gold);color:var(--ink);border:0;border-radius:999px;padding:10px 18px;font-weight:800;box-shadow:0 6px 24px rgba(0,0,0,.5);max-width:calc(100% - 32px)}
+.iosTip{color:var(--dm);font-size:13.5px;line-height:1.55;background:rgba(224,178,90,.08);border:1px solid rgba(224,178,90,.3);border-radius:10px;padding:8px 11px}.iosTip b{color:var(--ac)}
