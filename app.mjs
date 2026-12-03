@@ -1,17 +1,17 @@
 // CINORA（原「自動剪片」）：主流程與畫面
-import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=2.3';
-import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=2.3';
-import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=2.3';
-import { STYLES, CATS, styleOf, effStyle, TRN_NAME, NEW_TRN, LOOK_NAME, PART_NAME, FILTERS } from './styles.mjs?v=2.3';
-import { makePlan } from './plan.mjs?v=2.3';
-import { Stage, Scene } from './stage.mjs?v=2.3';
-import { setupLyrics } from './lyricui.mjs?v=2.3';
-import { chroma, findChorus } from './chorus.mjs?v=2.3';
-import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=2.3';
-import { loadFonts } from './text.mjs?v=2.3';
-import { pickRecipe } from './auto.mjs?v=2.3';
-import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=2.3';
-const VERSION = '2.3';
+import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=2.4';
+import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=2.4';
+import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=2.4';
+import { STYLES, CATS, styleOf, effStyle, TRN_NAME, NEW_TRN, LOOK_NAME, PART_NAME, FILTERS } from './styles.mjs?v=2.4';
+import { makePlan } from './plan.mjs?v=2.4';
+import { Stage, Scene } from './stage.mjs?v=2.4';
+import { setupLyrics } from './lyricui.mjs?v=2.4';
+import { chroma, findChorus } from './chorus.mjs?v=2.4';
+import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=2.4';
+import { loadFonts } from './text.mjs?v=2.4';
+import { pickRecipe } from './auto.mjs?v=2.4';
+import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=2.4';
+const VERSION = '2.4';
 // 手機常留著舊版網頁畫面、卻抓到新版程式，會卡住沒反應 → 自動重新載入一次最新版
 { const hv = document.querySelector('meta[name=app-ver]')?.content; if (hv !== VERSION) { let done = ''; try { done = sessionStorage.getItem('autocut.reloadFor') || ''; sessionStorage.setItem('autocut.reloadFor', VERSION); } catch { } if (done !== VERSION && !location.search.includes('v=' + VERSION)) { location.replace(location.pathname + '?v=' + VERSION + '&t=' + Date.now()); throw new Error('換成新版中'); } } }
 // 出錯時直接在畫面上講，不要安靜卡住
@@ -439,3 +439,16 @@ new IntersectionObserver(e => { S.seePrev = e[0].isIntersecting || e[0].bounding
 opts(); fxPanel(); segUI(); thumbs.reset(); schedule();
 if (location.hostname === 'localhost') window.__t = { S, O, P, take, newPlan, exportVideo, audio, thumbs };   // 本機測試用
 navigator.storage?.persist?.().catch(() => { });   // 請瀏覽器別自動清掉下載好的語音辨識檔、字型
+/* ---------- 自動檢查新版（主畫面 App 會一直用手機裡存的舊版） ---------- */
+let updAt = -1e9;
+async function checkUpdate() {
+  if (performance.now() - updAt < 60000) return; updAt = performance.now();
+  let v = ''; try { v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).v || ''; } catch { return; }
+  const num = x => String(x).split('.').map(Number), newer = (a, b) => { const p = num(a), q = num(b); for (let i = 0; i < Math.max(p.length, q.length); i++) { if ((p[i] || 0) !== (q[i] || 0)) return (p[i] || 0) > (q[i] || 0); } return false; };
+  if (!v || !newer(v, VERSION) || location.search.includes('v=' + v + '&')) return;   // 已經換過網址還是舊的＝網站還在更新，別一直重整
+  const go = () => location.replace(location.pathname + '?v=' + v + '&t=' + Date.now());
+  if (!S.busy && !S.music && !S.items.length) { go(); return; }   // 還沒放東西：直接換新版
+  const b = $('upd'); b.textContent = `🆕 有新版 v${v}，點這裡更新` + (S.busy ? '（做完影片再按）' : '（要重新選素材）'); b.hidden = false; b.onclick = () => { if (S.busy) TO.show('正在做影片或聽歌詞，做完再按更新', true); else go(); };
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); }); addEventListener('pageshow', e => { if (e.persisted) { updAt = -1e9; checkUpdate(); } });
+checkUpdate();
