@@ -1,5 +1,5 @@
 // 歌詞：讀檔（txt／lrc／srt）、聽歌對時間、逐字時間
-import * as AL from './align.mjs?v=2.4';
+import * as AL from './align.mjs?v=2.5';
 export const { parseLyrics, makeSrt } = AL;
 let tabs;
 export const tables = () => tabs ||= Promise.all(['lib/zhconv.json', 'lib/pinyin.json'].map(p => fetch(new URL(p, import.meta.url)).then(r => { if (!r.ok) throw new Error('歌詞字庫下載失敗，請檢查網路再試'); return r.json(); }))).then(([a, b]) => AL.setTables(a, b)).catch(e => { tabs = null; throw e; });
@@ -40,7 +40,7 @@ export async function listen(y16, lines, lang, lite, cb) {
   try {
     let again = 0; const send = j => { const c = j.y.slice(); w.postMessage({ id: j.id, y: c, lang, lite, lv: lite ? cb.lv || 0 : 0, again, nogpu: false, ...j.o }, [c.buffer]); };
     const boot = () => {
-      w = new Worker(new URL('./asr.worker.mjs?v=2.4', import.meta.url), { type: 'module' });
+      w = new Worker(new URL('./asr.worker.mjs?v=2.5', import.meta.url), { type: 'module' });
       w.onerror = e => kill(new Error('語音辨識開不起來，請確認網路正常再試一次' + (e.message ? `（${e.message}）` : '')));
       w.onmessage = ({ data: d }) => {
         if (d.load != null) cb.prog(`${d.dl ? '下載語音辨識檔（只有第一次）' : d.load >= d.size ? '啟動語音辨識，約一分鐘 ' : '載入語音辨識檔 '}${(d.load / 1e6).toFixed(0)}／${(d.size / 1e6).toFixed(0)} MB`, d.size ? Math.min(1, d.load / d.size) * .3 : 0);

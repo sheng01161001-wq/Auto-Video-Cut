@@ -1,17 +1,17 @@
 // CINORA（原「自動剪片」）：主流程與畫面
-import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=2.4';
-import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=2.4';
-import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=2.4';
-import { STYLES, CATS, styleOf, effStyle, TRN_NAME, NEW_TRN, LOOK_NAME, PART_NAME, FILTERS } from './styles.mjs?v=2.4';
-import { makePlan } from './plan.mjs?v=2.4';
-import { Stage, Scene } from './stage.mjs?v=2.4';
-import { setupLyrics } from './lyricui.mjs?v=2.4';
-import { chroma, findChorus } from './chorus.mjs?v=2.4';
-import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=2.4';
-import { loadFonts } from './text.mjs?v=2.4';
-import { pickRecipe } from './auto.mjs?v=2.4';
-import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=2.4';
-const VERSION = '2.4';
+import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=2.5';
+import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=2.5';
+import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=2.5';
+import { STYLES, CATS, styleOf, effStyle, TRN_NAME, NEW_TRN, LOOK_NAME, PART_NAME, FILTERS } from './styles.mjs?v=2.5';
+import { makePlan } from './plan.mjs?v=2.5';
+import { Stage, Scene } from './stage.mjs?v=2.5';
+import { setupLyrics } from './lyricui.mjs?v=2.5';
+import { chroma, findChorus } from './chorus.mjs?v=2.5';
+import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=2.5';
+import { loadFonts } from './text.mjs?v=2.5';
+import { pickRecipe } from './auto.mjs?v=2.5';
+import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=2.5';
+const VERSION = '2.5';
 // 手機常留著舊版網頁畫面、卻抓到新版程式，會卡住沒反應 → 自動重新載入一次最新版
 { const hv = document.querySelector('meta[name=app-ver]')?.content; if (hv !== VERSION) { let done = ''; try { done = sessionStorage.getItem('autocut.reloadFor') || ''; sessionStorage.setItem('autocut.reloadFor', VERSION); } catch { } if (done !== VERSION && !location.search.includes('v=' + VERSION)) { location.replace(location.pathname + '?v=' + VERSION + '&t=' + Date.now()); throw new Error('換成新版中'); } } }
 // 出錯時直接在畫面上講，不要安靜卡住
@@ -108,12 +108,27 @@ const TO = {
   show(txt, done) { clearTimeout(this.tm); $('toast').hidden = false; $('toast').classList.toggle('ok', !!done); $('toastT').textContent = txt; if (done) this.tm = setTimeout(() => { $('toast').hidden = true; }, 2600); },
   hide() { clearTimeout(this.tm); $('toast').hidden = true; },
 };
-for (const id of ['fAll', 'fMusic', 'fMedia', 'fDir']) { $(id).addEventListener('click', e => { if (TO.wait && performance.now() - TO.t0 < 1500) { e.preventDefault(); return; } TO.wait = true; TO.t0 = performance.now(); TO.show('正在打開相簿…'); }); $(id).addEventListener('cancel', () => { TO.wait = false; TO.hide(); }); }
-function backFromPicker() { // 選檔視窗關掉回到網頁，但檔案還沒交過來：先講在準備
-  if (!TO.wait || performance.now() - TO.t0 < 300) return; setTimeout(() => { if (TO.wait) TO.show('正在接收你選的檔案…（影片比較大，手機要準備一下）'); }, 250);
-  setTimeout(() => { if (TO.wait && $('toastT').textContent.startsWith('正在接收')) { TO.wait = false; TO.hide(); } }, 120000);   // 沒選就關掉、又收不到取消通知時，兩分鐘後自己收起來
+// 等手機把選好的檔案交過來：一直顯示已等幾秒，這段時間不要再打開相簿（再開一次手機會把剛剛那批丟掉重來）
+TO.endWait = () => { TO.wait = false; TO.recv = false; clearInterval(TO.iv); clearTimeout(TO.giveUp); };
+for (const id of ['fAll', 'fMusic', 'fMedia', 'fDir']) {
+  $(id).addEventListener('click', e => {
+    if (TO.wait && (TO.recv || performance.now() - TO.t0 < 1500)) { e.preventDefault(); if (TO.recv) TO.tick(true); return; }
+    TO.endWait(); TO.wait = true; TO.t0 = performance.now(); TO.show('正在打開相簿…');
+  });
+  $(id).addEventListener('cancel', () => { TO.endWait(); TO.hide(); });
 }
-$('toast').onclick = () => { TO.wait = false; TO.hide(); };   // 點一下就收起來
+TO.tick = flash => {
+  const sec = Math.round((performance.now() - TO.r0) / 1000);
+  TO.show((flash ? '⏳ 還在準備剛剛選的檔案，先不要再選。' : '') + `手機正在準備你選的檔案…已等 ${sec} 秒` + (sec >= 6 ? '（影片越多越久，手機會先把影片整理好才交給程式，十幾支可能要 1～3 分鐘）' : '') + '｜剛剛是按取消的話，點這裡關掉');
+};
+function backFromPicker() { // 選檔視窗關掉回到網頁，但檔案還沒交過來：一直講在準備、算秒數
+  if (!TO.wait || TO.recv || performance.now() - TO.t0 < 300) return;
+  setTimeout(() => {
+    if (!TO.wait || TO.recv) return; TO.recv = true; TO.r0 = performance.now(); TO.tick(); TO.iv = setInterval(() => TO.tick(), 1000);
+    TO.giveUp = setTimeout(() => { if (TO.recv) { TO.endWait(); TO.hide(); } }, 300000);   // 沒選就關掉、又收不到取消通知時，五分鐘後自己收起來
+  }, 250);
+}
+$('toast').onclick = () => { TO.endWait(); TO.hide(); };   // 點一下就收起來
 addEventListener('focus', backFromPicker); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') backFromPicker(); });
 function loadTip() { // 照片影片讀到第幾個
   const all = S.items.length, left = S.items.filter(i => !i.ready && !i.bad).length; if (!left) return;
@@ -164,13 +179,13 @@ $('bClear').onclick = () => { if (S.busy || !confirm('把放進來的照片影�
 
 /* ---------- 選檔、拖拉 ---------- */
 function take(files, as) {
-  if (S.busy) return; files = [...files]; const ly = files.find(f => /\.(txt|lrc|srt)$/i.test(f.name)); files = files.filter(f => !/\.(txt|lrc|srt)$/i.test(f.name)); if (ly && as !== 'music' ) LU.file(ly); if (!files.length) { if (ly) TO.show('✅ 歌詞檔放進來了', true); else TO.hide(); return; }
+  TO.endWait(); if (S.busy) return; files = [...files]; const ly = files.find(f => /\.(txt|lrc|srt)$/i.test(f.name)); files = files.filter(f => !/\.(txt|lrc|srt)$/i.test(f.name)); if (ly && as !== 'music' ) LU.file(ly); if (!files.length) { if (ly) TO.show('✅ 歌詞檔放進來了', true); else TO.hide(); return; }
   if (as === 'music') return setMusic(files[0]);
   const au = files.filter(isAudio); if (au.length && as !== 'media') setMusic(au[0]);
   const rest = files.filter(f => !isAudio(f)); if (rest.length) addMedia(rest);
   if (as === 'media' && au.length && !rest.length) setMusic(au[0]);
 }
-for (const [id, as] of [['fAll'], ['fMusic', 'music'], ['fMedia', 'media'], ['fDir', 'media']]) $(id).onchange = e => { TO.wait = false; const n = e.target.files.length; if (n) TO.show(`收到 ${n} 個檔案，讀取中…`); else TO.hide(); take(e.target.files, as); e.target.value = ''; };
+for (const [id, as] of [['fAll'], ['fMusic', 'music'], ['fMedia', 'media'], ['fDir', 'media']]) $(id).onchange = e => { TO.endWait(); const n = e.target.files.length; if (n) TO.show(`收到 ${n} 個檔案，讀取中…`); else TO.hide(); take(e.target.files, as); e.target.value = ''; };
 addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('hov'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('hov'); });
 addEventListener('drop', async e => {
   e.preventDefault(); $('drop').classList.remove('hov'); const out = [], ents = [...(e.dataTransfer?.items || [])].map(i => i.webkitGetAsEntry?.()).filter(Boolean), plain = [...(e.dataTransfer?.files || [])];
@@ -447,7 +462,7 @@ async function checkUpdate() {
   const num = x => String(x).split('.').map(Number), newer = (a, b) => { const p = num(a), q = num(b); for (let i = 0; i < Math.max(p.length, q.length); i++) { if ((p[i] || 0) !== (q[i] || 0)) return (p[i] || 0) > (q[i] || 0); } return false; };
   if (!v || !newer(v, VERSION) || location.search.includes('v=' + v + '&')) return;   // 已經換過網址還是舊的＝網站還在更新，別一直重整
   const go = () => location.replace(location.pathname + '?v=' + v + '&t=' + Date.now());
-  if (!S.busy && !S.music && !S.items.length) { go(); return; }   // 還沒放東西：直接換新版
+  if (!S.busy && !TO.wait && !S.music && !S.items.length) { go(); return; }   // 還沒放東西：直接換新版
   const b = $('upd'); b.textContent = `🆕 有新版 v${v}，點這裡更新` + (S.busy ? '（做完影片再按）' : '（要重新選素材）'); b.hidden = false; b.onclick = () => { if (S.busy) TO.show('正在做影片或聽歌詞，做完再按更新', true); else go(); };
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); }); addEventListener('pageshow', e => { if (e.persisted) { updAt = -1e9; checkUpdate(); } });
