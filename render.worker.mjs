@@ -1,8 +1,8 @@
 // 出片（背景工作）：一格一格畫 → 壓成 MP4，長度和音樂一樣
-import { Sources } from './media.mjs?v=2.0';
-import { loadFonts } from './text.mjs?v=2.0';
-import { Stage, Scene } from './stage.mjs?v=2.0';
-import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=2.0';
+import { Sources } from './media.mjs?v=2.1';
+import { loadFonts } from './text.mjs?v=2.1';
+import { Stage, Scene } from './stage.mjs?v=2.1';
+import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=2.1';
 const SR = 44100;
 
 self.onmessage = async ({ data: o }) => {

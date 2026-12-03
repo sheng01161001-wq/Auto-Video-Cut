@@ -1,16 +1,16 @@
 // CINORA（原「自動剪片」）：主流程與畫面
-import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=2.0';
-import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=2.0';
-import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=2.0';
-import { STYLES, CATS, styleOf } from './styles.mjs?v=2.0';
-import { makePlan } from './plan.mjs?v=2.0';
-import { Stage, Scene } from './stage.mjs?v=2.0';
-import { setupLyrics } from './lyricui.mjs?v=2.0';
-import { chroma, findChorus } from './chorus.mjs?v=2.0';
-import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=2.0';
-import { loadFonts } from './text.mjs?v=2.0';
-import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=2.0';
-const VERSION = '2.0';
+import { decode, toMono, toI16, to16k, wavBlob, master, SR } from './audio.mjs?v=2.1';
+import { analyze, hotSpan, sliceAnalysis } from './beat.mjs?v=2.1';
+import { isAudio, isVideo, isPhoto, loadItem, markDup, Sources, openVideo } from './media.mjs?v=2.1';
+import { STYLES, CATS, styleOf, effStyle, TRN_NAME, NEW_TRN, LOOK_NAME, PART_NAME, FILTERS } from './styles.mjs?v=2.1';
+import { makePlan } from './plan.mjs?v=2.1';
+import { Stage, Scene } from './stage.mjs?v=2.1';
+import { setupLyrics } from './lyricui.mjs?v=2.1';
+import { chroma, findChorus } from './chorus.mjs?v=2.1';
+import { allFonts, fontOf, GROUPS } from './fonts.mjs?v=2.1';
+import { loadFonts } from './text.mjs?v=2.1';
+import { AudioBufferSink } from './lib/mediabunny.min.mjs?v=2.1';
+const VERSION = '2.1';
 
 const $ = id => document.getElementById(id);
 const hard = () => S.busy && !S.lyBusy;   // 出片中才鎖住；聽歌時可以繼續調
@@ -23,7 +23,7 @@ const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('aut
 const copyCanvas = c => { const k = Math.min(1, 110 / Math.min(c.width, c.height)), d = el('canvas', { width: Math.round(c.width * k), height: Math.round(c.height * k) }); d.getContext('2d').drawImage(c, 0, 0, d.width, d.height); return d; };
 
 const S = { lyBusy: false, music: null, items: [], span: 'all', own: null, plan: null, A: null, sel: null, shot: -1, busy: false, seed: 1, hist: [], blocks: null, keep: null, nid: 1 };
-const O = Object.assign({ style: 'beat', ratio: '9:16', pace: 'auto', order: 'auto', repeat: false, fit: 'auto', fx: 'on', grid: true, autoPick: true, color: true, fade: true, loud: true, orig: 0, deco: true, ly: 'ktv', lFont: 'black', tFont: 'black', lCol: '#ffffff', lHi: '#d4ff3a', lPos: 'bottom', lSize: 1, q: MOBILE ? '720' : '1080', trans: 'all', lyAuto: true, lyNet: true }, mem.get('opt', {}));
+const O = Object.assign({ style: 'beat', ratio: '9:16', pace: 'auto', order: 'auto', repeat: false, fit: 'auto', fx: 'on', grid: true, autoPick: true, color: true, fade: true, loud: true, orig: 0, deco: true, ly: 'ktv', lFont: 'black', tFont: 'black', lCol: '#ffffff', lHi: '#d4ff3a', lPos: 'bottom', lSize: 1, q: MOBILE ? '720' : '1080', trans: 'all', trSel: '', lookSel: '', partSel: '', filt: '', lyAuto: true, lyNet: true }, mem.get('opt', {}));
 for (const k of ['tx', 'tf']) if (!O[k] || typeof O[k] !== 'object' || Array.isArray(O[k])) O[k] = {};
 O.title = ''; O.sub = ''; O.end = ''; if (!STYLES.some(s => s.id === O.style)) O.style = 'beat'; for (const k of ['lCol', 'lHi']) if (!/^#[0-9a-f]{6}$/i.test(O[k])) O[k] = '#ffffff';
 if (!mem.get('v13', 0)) { O.order = 'auto'; O.repeat = false; mem.set('v13', 1); }   // 1.3 起預設不重複
@@ -223,6 +223,28 @@ function txPanel(soft) {
   loadFonts(import.meta.url, [cur]).catch(() => { });
 }
 
+/* ---------- 特效（像剪映自己換）：轉場、畫面特效、氛圍、濾鏡 ---------- */
+const FXROWS = [
+  ['trSel', '轉場', '全部片段都用這個轉場', [['', '跟風格'], ['mix', '🎲 隨機炫酷'], ...NEW_TRN.map(k => [k, '✨ ' + TRN_NAME[k]]), ...Object.keys(TRN_NAME).filter(k => !NEW_TRN.includes(k)).map(k => [k, TRN_NAME[k]])]],
+  ['lookSel', '畫面特效', '整支影片套的效果', [['', '跟風格'], ['none', '不要'], ...Object.entries(LOOK_NAME).map(([k, n]) => [k, (k === 'tealorange' || k === 'halation' ? '✨ ' : '') + n])]],
+  ['partSel', '氛圍', '畫面上飄的東西', [['', '跟風格'], ['none', '不要'], ...Object.entries(PART_NAME).map(([k, n]) => [k, (k === 'flare' || k === 'dust' ? '✨ ' : '') + n])]],
+  ['filt', '濾鏡', '調色', [['', '跟風格'], ...Object.entries(FILTERS).map(([k, v]) => [k, v[0]])]],
+];
+let fxDemo = 0;
+async function demoTrans() { // 選了轉場：預覽跳到第一個轉場，慢慢播一次給你看（不出聲）
+  if (!S.plan || !audio.paused) return; const sh = S.plan.shots.find((x, i) => i > 0 && x.tr.d > 0 && x.t0 > P.t - .01) || S.plan.shots.find((x, i) => i > 0 && x.tr.d > 0); if (!sh) return;
+  const n = ++fxDemo, a = sh.t0 - sh.tr.d / 2 - .15, b = sh.t0 + sh.tr.d / 2 + .25;
+  for (let t = a; t <= b && n === fxDemo && audio.paused; t += .04) { P.t = t; ui(); await locked(() => paint(t)); await new Promise(r => setTimeout(r, 40)); }
+}
+function fxPanel() {
+  const on = FXROWS.some(([k]) => O[k]);
+  $('fxBox').replaceChildren(el('h3', {}, '特效', el('small', { className: 'dim', textContent: '　像剪映一樣自己換；不換就跟上面選的風格走' })),
+    ...FXROWS.map(([k, n, tip, vs]) => el('div', { className: 'op fxop' }, el('span', { textContent: n, title: tip }), el('div', { className: 'row tabs fx' }, ...vs.map(([v, t]) => el('button', { textContent: t, className: (O[k] || '') === v ? 'on' : '', onclick: () => {
+      if (hard() || (O[k] || '') === v) return; O[k] = v; if (v && k === 'trSel') O.trans = 'all'; if (v && v !== 'none' && (k === 'lookSel' || k === 'filt')) O.color = true; mem.set('opt', O); fxPanel(); opts();
+      if (k === 'trSel') { S.hist = []; newPlan(); setTimeout(() => { let n = 0; const w = () => S.dirty ? (++n < 100 && setTimeout(w, 120)) : demoTrans(); w(); }, 250); } else refresh();
+    } }))))),
+    on ? el('button', { className: 'ghost', textContent: '全部跟風格（清掉自己換的）', onclick: () => { if (hard()) return; const tr = !!O.trSel; for (const [k] of FXROWS) O[k] = ''; mem.set('opt', O); fxPanel(); if (tr) newPlan(); else refresh(); } }) : '');
+}
 /* ---------- 風格縮圖（會動） ---------- */
 const thumbs = {
   raf: 0, last: 0, list: [], at: 0, cat: ['all', ...CATS.map(c => c[0])].includes(mem.get('cat', 'all')) ? mem.get('cat', 'all') : 'all',
@@ -283,7 +305,7 @@ function scene() {
   });
 }
 async function paint(t) { const sc = P.scene; if (!sc) return; const c = await sc.load(t); if (sc !== P.scene) return; sc.draw(t, c); }
-function refresh() { txPanel(true); if (P.scene && S.plan) { P.scene.opt = curOpt(); P.scene.st = styleOf(O.style); P.stage.ovKey = ''; if (audio.paused) seekTo(O.end && document.activeElement?.closest?.('.op')?.textContent.startsWith('片尾') ? S.A.dur - 1.2 : document.activeElement?.type === 'text' ? 1.3 : P.t); } }
+function refresh() { txPanel(true); if (P.scene && S.plan) { P.scene.opt = curOpt(); P.scene.st = effStyle(P.scene.opt); P.stage.ovKey = ''; if (audio.paused) seekTo(O.end && document.activeElement?.closest?.('.op')?.textContent.startsWith('片尾') ? S.A.dur - 1.2 : document.activeElement?.type === 'text' ? 1.3 : P.t); } }
 const nextFrame = f => { let d = 0; const g = () => { if (!d) { d = 1; f(); } }; requestAnimationFrame(g); setTimeout(g, 60); };   // 有些瀏覽器視窗會停掉動畫更新，補一個計時器
 let seekN = 0; function seekTo(t) { P.t = t; ui(); const n = ++seekN; return locked(() => n === seekN && paint(t)); }
 function ui() { const D = S.A?.dur || 0; if (document.activeElement !== $('seek') || !audio.paused) $('seek').value = D ? P.t / D : 0; $('tm').textContent = `${mmss(P.t)} / ${mmss(D)}`; if (S.plan) { const i = blockOf(P.t), b = $('tl').children[i]; if (b && !b.classList.contains('now')) { $('tl').querySelector('.now')?.classList.remove('now'); b.classList.add('now'); if (!audio.paused) $('tl').scrollTo({ left: b.offsetLeft - $('tl').offsetLeft - 120 }); } } }
@@ -383,6 +405,6 @@ const LU = setupLyrics({
   mono16: async () => to16k(toMono(S.music.L, S.music.R)),
 });
 new IntersectionObserver(e => { S.seePrev = e[0].isIntersecting || e[0].boundingClientRect.top < 0; schedule(); }).observe($('stageBox')); $('bGo').onclick = () => $('sPrev').scrollIntoView({ behavior: 'smooth' });
-opts(); segUI(); thumbs.reset(); schedule();
+opts(); fxPanel(); segUI(); thumbs.reset(); schedule();
 if (location.hostname === 'localhost') window.__t = { S, O, P, take, newPlan, exportVideo, audio, thumbs };   // 本機測試用
 navigator.storage?.persist?.().catch(() => { });   // 請瀏覽器別自動清掉下載好的語音辨識檔、字型

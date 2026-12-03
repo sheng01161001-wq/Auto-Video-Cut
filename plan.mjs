@@ -1,6 +1,6 @@
 // 排剪輯：依節拍和能量決定在哪裡切、放哪個素材、怎麼轉場
-import { styleOf } from './styles.mjs?v=2.0';
-import { energyAt } from './beat.mjs?v=2.0';
+import { effStyle } from './styles.mjs?v=2.1';
+import { energyAt } from './beat.mjs?v=2.1';
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const pickW = (r, list) => { let s = list.reduce((a, x) => a + x[1], 0) * r(); for (const x of list) if ((s -= x[1]) < 0) return x[0]; return list[list.length - 1][0]; };
@@ -76,7 +76,7 @@ function makeLayer(it, len, n, st, opt, used, r) {
 }
 
 function repeatPlan(A, items, opt) {
-  const st = styleOf(opt.style), r = rng(opt.seed || 1), ar = opt.W / opt.H;
+  const st = effStyle(opt), r = rng(opt.seed || 1), ar = opt.W / opt.H;
   const ok = items.filter(x => x.ready && !x.bad); if (!ok.length) return null;
   let pool = ok.filter(x => x.must || !opt.autoPick || !x.weak); if (!pool.length) pool = ok.slice();
   // 順序
@@ -185,7 +185,7 @@ function sorted(ok, opt, r) {
 /** 主程式：每個素材只出現一次，全部的秒數分配到整首音樂 */
 export function makePlan(A, items, opt) {
   if (opt.repeat && !opt.blocks) return repeatPlan(A, items, { ...opt, order: opt.order === 'auto' || !opt.order ? ((opt.seed || 1) === 1 ? 'time' : 'mix') : opt.order });
-  const st = styleOf(opt.style), r = rng(opt.seed || 1), ar = opt.W / opt.H, D = A.dur, ok = items.filter(x => x.ready && !x.bad); if (!ok.length) return null;
+  const st = effStyle(opt), r = rng(opt.seed || 1), ar = opt.W / opt.H, D = A.dur, ok = items.filter(x => x.ready && !x.bad); if (!ok.length) return null;
   const by = new Map(ok.map(x => [x.id, x])), PH = { slow: 3.2, fast: 1.5 }[opt.pace] || 2.3; let blocks = [], edges;
   if (opt.blocks) { // 使用者自己排過的
     for (const b of opt.blocks) { const its = b.ids.map(i => by.get(i)).filter(Boolean); if (!its.length) continue; if (its.length > 1 && !its.every(x => gridable(x, ar))) its.forEach(x => blocks.push({ its: [x], len: b.len / its.length })); else blocks.push({ its, len: b.len }); }

@@ -2,9 +2,9 @@
 // trans：[轉場, 比重]；drop：重拍點用的轉場；look 畫面效果、part 飄落粒子、deco 邊框裝飾、frame 照片外框
 // grade：sat 飽和、con 對比、temp 冷暖、fade 褪色、sh/hi 暗部亮部染色
 const G = o => ({ sat: 1, con: 1, temp: 0, fade: 0, bri: 0, sh: [0, 0, 0], hi: [0, 0, 0], ...o });
-export const LOOK = { comic: 1, sketch: 2, neon: 3, pixel: 4, duo: 5, mirror: 6, kaleido: 7, tri: 8, pop: 9, fisheye: 10, cctv: 11, water: 12, ink: 13, oil: 14, thermal: 15, prism: 16, led: 17, mini: 18, old: 19, soft: 20 };
-export const PART = { snow: 1, heart: 2, confetti: 3, bokeh: 4, sparkle: 5, rain: 6, petal: 7, ember: 8, bubble: 10, speed: 11, rays: 12 };
-export const TRANS = ['cut', 'fade', 'whip', 'zoom', 'spin', 'flash', 'black', 'glitch', 'leak', 'circle', 'blur', 'push', 'roll', 'doors', 'noise', 'strips', 'cube', 'flip', 'heart', 'star', 'ripple', 'pixel', 'clock', 'diag', 'swirl', 'tv', 'rays', 'tiles', 'stretch', 'bounce'];
+export const LOOK = { comic: 1, sketch: 2, neon: 3, pixel: 4, duo: 5, mirror: 6, kaleido: 7, tri: 8, pop: 9, fisheye: 10, cctv: 11, water: 12, ink: 13, oil: 14, thermal: 15, prism: 16, led: 17, mini: 18, old: 19, soft: 20, tealorange: 21, halation: 22 };
+export const PART = { snow: 1, heart: 2, confetti: 3, bokeh: 4, sparkle: 5, rain: 6, petal: 7, ember: 8, bubble: 10, speed: 11, rays: 12, flare: 13, dust: 14 };
+export const TRANS = ['cut', 'fade', 'whip', 'zoom', 'spin', 'flash', 'black', 'glitch', 'leak', 'circle', 'blur', 'push', 'roll', 'doors', 'noise', 'strips', 'cube', 'flip', 'heart', 'star', 'ripple', 'pixel', 'clock', 'diag', 'swirl', 'tv', 'rays', 'tiles', 'stretch', 'bounce', 'lens', 'zblur', 'streak', 'burn', 'chroma', 'frost', 'double', 'shake'];
 export const CATS = [['beat', '卡點炫酷'], ['text', '文字模板'], ['mv', 'MV 歌詞'], ['love', '情感浪漫'], ['film', '電影質感'], ['retro', '復古懷舊'], ['vlog', 'Vlog 日常'], ['art', '藝術創意'], ['fest', '節慶主題']];
 const T = s => s.split(' ').map(x => { const [a, b] = x.split('*'); return [a, +b || 1]; });   // 'cut*4 whip' → [['cut',4],['whip',1]]
 const D = { pace: 1.2, td: .4, fx: {}, grade: G({}), kb: .08, grid: .1, ramp: 0, vig: .2, grain: 0 };
@@ -112,5 +112,51 @@ export const STYLES = [
   S('love', 'memory', '回憶殺', '褪色慢速、漏光、懷念', 'fade*4 blur*2 leak*2', 'leak', { pace: 2.2, td: .95, look: 'soft', lookA: .35, grade: { sat: .55, con: .95, fade: .1, temp: .05 }, kb: .12, vig: .5, grain: .05, leak: .3, ramp: .3 }),
   S('vlog', 'summer', '夏日汽水', '透亮青藍、氣泡、清涼', 'circle*3 push*3 cut*2 ripple', 'circle ripple', { pace: 1.2, td: .45, part: 'bubble', partA: .6, fx: { punch: .025 }, grade: { sat: 1.12, con: 1, bri: .05, temp: -.04, sh: [0, .02, .04] }, glow: .2, vig: 0, grid: .25 }),
   S('film', 'night', '城市夜景', '霓虹散景、藍紫夜色', 'fade*3 cut*3 blur leak', 'leak blur', { pace: 1.5, td: .6, part: 'bokeh', partA: .7, grade: { sat: 1.15, con: 1.1, temp: -.03, bri: -.02, sh: [.03, 0, .08], hi: [.05, .01, .03] }, glow: .35, vig: .5, grain: .02 }),
+  // 剪映風（v2.1 加）：散景泡泡、衝鏡、拉絲、燒灼、色散、毛玻璃、疊影、震屏
+  S('beat', 'cinema', '青橘大片', '青橘調色、散景泡泡、甩鏡拉絲（像剪映自動成片）', 'lens*3 streak*2 zblur*2 double cut*2', 'lens zblur streak', { pace: 1.15, td: .5, look: 'tealorange', lookA: .9, fx: { punch: .03, shake: .003 }, grade: { sat: 1.12, con: 1.12, sh: [-.02, .015, .04], hi: [.03, .01, -.03] }, kb: .12, ramp: .5, vig: .35 }),
+  S('beat', 'impact', '衝鏡卡點', '重拍衝進畫面、震屏、閃白', 'zblur*4 shake*2 cut*3 flash', 'zblur shake flash', { pace: .85, td: .32, fx: { punch: .08, shake: .012, rgb: .004, flash: .45 }, grade: { sat: 1.15, con: 1.14 }, kb: .16, ramp: .6, vig: .3 }),
+  S('beat', 'lightspeed', '光速拉絲', '畫面拉成光條、色散、速度感', 'streak*4 whip*2 chroma cut*2', 'streak chroma', { pace: .95, td: .4, fx: { punch: .05, rgb: .004 }, grade: { sat: 1.15, con: 1.1 }, kb: .14, ramp: .7, vig: .3 }),
+  S('beat', 'rgbshake', '色散震屏', '紅藍錯開、畫面抖動、街舞感', 'chroma*3 shake*3 cut*3 glitch', 'chroma shake', { pace: .8, td: .3, fx: { punch: .06, shake: .01, rgb: .008, flash: .2 }, grade: { sat: 1.1, con: 1.15 }, vig: .35, grain: .02, ramp: .4 }),
+  S('film', 'bokeh', '散景鏡頭', '畫面糊開變一圈圈光斑再清楚', 'lens*5 fade*2 double', 'lens', { pace: 1.5, td: .7, fx: { punch: .015 }, grade: { sat: 1.05, con: 1.06, hi: [.03, .015, -.01] }, kb: .12, vig: .3, glow: .2 }),
+  S('film', 'flare', '光暈鏡頭', '鏡頭光暈慢慢飄、散景轉場', 'lens*2 fade*3 rays double', 'lens rays', { pace: 1.6, td: .7, part: 'flare', partA: .9, grade: { sat: 1.05, con: 1.06, temp: .04, hi: [.04, .02, -.03] }, kb: .12, vig: .3 }),
+  S('film', 'double', '雙重曝光', '兩個畫面疊在一起慢慢換', 'double*5 fade*2', 'double', { pace: 1.8, td: 1, grade: { sat: .95, con: 1.08, fade: .03 }, kb: .14, vig: .3 }),
+  S('retro', 'burn', '膠片燒灼', '橘紅燒片轉場、膠片光暈、刮痕', 'burn*4 fade*2 cut*2', 'burn', { pace: 1.4, td: .75, look: 'halation', lookA: .8, part: 'dust', partA: .7, grade: { sat: .95, con: 1.1, temp: .05, fade: .04, hi: [.04, .01, -.03] }, vig: .5, grain: .05, kb: .1 }),
+  S('love', 'frost', '毛玻璃', '像隔著霧玻璃慢慢清楚、柔和', 'frost*4 fade*2 blur', 'frost', { pace: 1.8, td: .8, look: 'soft', lookA: .3, grade: { sat: .95, con: .96, bri: .02, fade: .03 }, kb: .1, vig: .25 }),
 ];
 export const styleOf = id => STYLES.find(s => s.id === id) || STYLES[0];
+
+// ---------- 自己換特效（像剪映）：不換就跟風格走 ----------
+export const TRN_NAME = { cut: '直接切', fade: '淡入淡出', whip: '甩鏡', zoom: '推拉', spin: '旋轉', flash: '閃白', black: '黑場', glitch: '故障', leak: '漏光', circle: '圓形展開', blur: '模糊', push: '推移', roll: '上下捲', doors: '開門', noise: '雲霧溶解', strips: '百葉條', cube: '立體方塊', flip: '翻轉', heart: '愛心', star: '星星', ripple: '水波', pixel: '像素', clock: '時鐘掃', diag: '斜切', swirl: '漩渦', tv: '電視關機', rays: '光芒', tiles: '翻牌', stretch: '拉伸', bounce: '彈跳落下', lens: '散景泡泡', zblur: '衝鏡', streak: '光速拉絲', burn: '膠片燒灼', chroma: '色散', frost: '毛玻璃', double: '疊影', shake: '震屏' };
+export const NEW_TRN = ['lens', 'zblur', 'streak', 'burn', 'chroma', 'frost', 'double', 'shake'];
+const MIX = [...NEW_TRN, 'whip', 'zoom', 'spin', 'flash', 'glitch', 'ripple', 'swirl', 'leak'];
+export const LOOK_NAME = { tealorange: '青橘大片', halation: '膠片光暈', soft: '柔焦', mini: '移軸', prism: '稜鏡', neon: '霓虹描邊', fisheye: '魚眼', water: '水波', mirror: '鏡像', kaleido: '萬花筒', tri: '三分屏', pop: '普普四格', comic: '漫畫', sketch: '素描', ink: '水墨', oil: '油畫', duo: '雙色', pixel: '像素', led: 'LED 燈點', thermal: '熱感應', cctv: '監視器', old: '老電影' };
+const LOOK_A = { tealorange: .9, halation: .8, soft: .6, prism: .6, neon: .7, water: .5, fisheye: .55 };
+export const PART_NAME = { flare: '鏡頭光暈', dust: '膠片刮痕', bokeh: '光斑', sparkle: '星光', snow: '下雪', rain: '下雨', petal: '花瓣', heart: '愛心', confetti: '彩帶', ember: '火星', bubble: '泡泡', speed: '速度線', rays: '光束' };
+export const FILTERS = {
+  orig: ['原色', null],
+  teal: ['青橘大片', G({ sat: 1.12, con: 1.14, sh: [-.03, .02, .05], hi: [.05, .015, -.04] }), 'tealorange'],
+  vivid: ['鮮豔', G({ sat: 1.32, con: 1.08 })],
+  film: ['膠片', G({ sat: .95, con: 1.1, temp: .04, fade: .04, hi: [.04, .01, -.03] })],
+  jp: ['日系清新', G({ sat: .88, con: .9, bri: .06, fade: .04, temp: -.015, sh: [0, .015, .025] })],
+  cream: ['奶油', G({ sat: .9, con: .93, bri: .04, temp: .035, fade: .05 })],
+  warm: ['暖陽', G({ sat: 1.08, temp: .08, hi: [.04, .02, -.03] })],
+  cold: ['冷藍', G({ sat: .9, con: 1.06, temp: -.07, sh: [-.01, .01, .04] })],
+  hk: ['港風', G({ sat: 1.12, con: 1.1, temp: .035, fade: .05, sh: [-.015, .045, .03], hi: [.07, .015, -.05] })],
+  retro: ['復古褪色', G({ sat: .72, con: .95, fade: .1, temp: .05 })],
+  sunset: ['落日金', G({ sat: 1.1, con: 1.04, temp: .1, hi: [.06, .02, -.05] })],
+  forest: ['森林綠', G({ sat: 1.05, con: 1.06, sh: [-.02, .03, 0], hi: [0, .03, -.02] })],
+  night: ['霓虹夜', G({ sat: 1.2, con: 1.12, temp: -.03, bri: -.03, sh: [.03, -.01, .07] })],
+  bw: ['黑白', G({ sat: 0, con: 1.25 })],
+};
+/** 套上自己換的轉場、畫面特效、氛圍、濾鏡（opt.trSel / lookSel / partSel / filt；空的＝跟風格） */
+export function effStyle(opt = {}) {
+  const own = (o, k) => k && Object.hasOwn(o, k), st = styleOf(opt.style), t = opt.trSel === 'mix' || own(TRN_NAME, opt.trSel) ? opt.trSel : '', lk = opt.lookSel === 'none' || own(LOOK, opt.lookSel) ? opt.lookSel : '', pt = opt.partSel === 'none' || own(PART, opt.partSel) ? opt.partSel : '', f = own(FILTERS, opt.filt) ? FILTERS[opt.filt] : null;
+  if (!t && !lk && !pt && !f) return st;
+  const o = { ...st, fx: { ...st.fx } };
+  if (t === 'mix') { o.trans = MIX.map(x => [x, 1]); o.drop = NEW_TRN.slice(); o.td = Math.max(st.td, .4); }
+  else if (t && TRN_NAME[t]) { o.trans = [[t, 1]]; o.drop = [t]; if (t !== 'cut') o.td = Math.max(st.td, t === 'flash' || t === 'glitch' || t === 'shake' || t === 'chroma' ? .26 : .4); }
+  if (f) { o.grade = f[1] || G({}); if (opt.filt === 'orig') { o.vig = 0; o.grain = 0; } if (f[2] && !lk && !st.look) { o.look = f[2]; o.lookA = .55; } }
+  if (lk === 'none') o.look = undefined; else if (lk && LOOK[lk]) { o.look = lk; o.lookA = LOOK_A[lk] ?? 1; if (lk === 'duo' && !st.ca) { o.ca = [.16, .05, .42]; o.cb = [1, .66, .28]; } }
+  if (pt === 'none') o.part = undefined; else if (pt && PART[pt]) { o.part = pt; o.partA = .9; }
+  return o;
+}

@@ -1,12 +1,12 @@
 // 畫面引擎（WebGL2）：素材取景、轉場、節拍特效、調色、字幕。預覽、風格縮圖、出片共用
-import { TRANS, LOOK, PART, styleOf } from './styles.mjs?v=2.0';
-import { srcTime } from './plan.mjs?v=2.0';
-import { energyAt } from './beat.mjs?v=2.0';
+import { TRANS, LOOK, PART, effStyle } from './styles.mjs?v=2.1';
+import { srcTime } from './plan.mjs?v=2.1';
+import { energyAt } from './beat.mjs?v=2.1';
 
-import { VS, FS, VP, FT, FP } from './shaders.mjs?v=2.0';
-import { drawDeco, decoKey } from './deco.mjs?v=2.0';
-import { drawLyrics, drawTitle } from './text.mjs?v=2.0';
-import { fontOf, family, fontGen } from './fonts.mjs?v=2.0';
+import { VS, FS, VP, FT, FP } from './shaders.mjs?v=2.1';
+import { drawDeco, decoKey } from './deco.mjs?v=2.1';
+import { drawLyrics, drawTitle } from './text.mjs?v=2.1';
+import { fontOf, family, fontGen } from './fonts.mjs?v=2.1';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = x => 1 - (1 - clamp(x, 0, 1)) ** 3;
@@ -71,7 +71,7 @@ export class Stage {
 const PLAIN = { sat: 1, con: 1, temp: 0, fade: 0, bri: 0, sh: [0, 0, 0], hi: [0, 0, 0] };
 
 export class Scene {
-  constructor({ stage, plan, A, opt, sources }) { Object.assign(this, { stage, plan, A, opt, sources }); this.st = styleOf(opt.style); this.warm = new Map(); }
+  constructor({ stage, plan, A, opt, sources }) { Object.assign(this, { stage, plan, A, opt, sources }); this.st = effStyle(opt); this.warm = new Map(); }
   at(t) { // 這一刻要畫哪一格（和轉場到哪）
     const S = this.plan.shots; let lo = 0, hi = S.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (S[m].t0 <= t) lo = m; else hi = m - 1; }
     const s = S[lo], n = S[lo + 1];

@@ -54,6 +54,15 @@ vec3 tr(vec2 u){
  if(uT==27){vec2 g=uAR<1.?vec2(5.,8.):vec2(8.,5.);vec2 id=floor(u*g),f=fract(u*g)-.5;float q=clamp(p*2.-h1(id+floor(uRnd*9.))*.9,0.,1.);float an=ez(q)*3.14159,c=abs(cos(an));bool b=an>1.5708;f.x/=max(c,.001);if(abs(f.x)>.5)return vec3(.03);vec2 w=(id+f+.5)/g;return (b?B(w):A(w))*mix(.5,1.,c);}
  if(uT==28){float k=dot(u-.5,uDir)+.5;float w=e*1.3-.15;float s=smoothstep(w-.25,w,k)-smoothstep(w,w+.25,k);vec2 q=u+uDir*s*.22*(k<w?-1.:1.);return k<w?B(q):A(q);}
  if(uT==29){float b=1.-abs(cos(p*4.7))*pow(1.-p,1.6);b=p>=1.?1.:b;vec2 q=u-vec2(0.,1.-b);if(u.y>1.-b)return B(vec2(u.x,u.y-(1.-b)));return A(u)*(1.-.4*b);}
+ if(uT==30){float m=smoothstep(.35,.65,p);vec2 g=u*ar*3.2+uRnd*5.;vec2 id=floor(g),f=fract(g)-.5;vec2 rn=vec2(h1(id+floor(uRnd*9.)),h1(id+3.1));float r=.12+.3*rn.x;vec2 c=f-(rn-.5)*.4;float d=length(c);float on=step(.45,rn.y)*(.5+.5*h1(id+8.));float inC=smoothstep(r,r-.04,d)*on;vec2 rf=-c*inC*.09*bell/ar;vec3 s=vec3(0.);
+  for(int i=0;i<16;i++){float an=float(i)*2.39996,rr=sqrt(float(i)/16.)*bell*.045;vec2 q=u+rf+vec2(cos(an)/uAR,sin(an))*rr*min(uAR,1.);s+=mix(A(q),B(q),m);}s/=16.;float ring=smoothstep(.06,0.,abs(d-r))*smoothstep(0.,r,d)*on;return s*(1.+inC*.2*bell)+(s+.1)*ring*bell*.55;}
+ if(uT==31){vec2 ct=vec2(.5)+(vec2(h1(vec2(uRnd,1.)),h1(vec2(uRnd,2.)))-.5)*.3;vec3 s=vec3(0.);float st=bell*.38;for(int i=0;i<24;i++){float k=1.-st*float(i)/23.;vec2 q=ct+(u-ct)*k;s+=e<.5?A(ct+(q-ct)/(1.+e*.9)):B(ct+(q-ct)/(1.+(1.-e)*.9));}s/=24.;return s+vec3(pow(bell,4.)*.3);}
+ if(uT==32){vec2 d=abs(uDir.y)>.5?vec2(0.,sign(uDir.y)):vec2(sign(uDir.x),0.);vec3 s=vec3(0.),mx=vec3(0.);float L=bell*.65;vec2 base=u+d*(p<.5?e:e-1.)*.35;for(int i=0;i<24;i++){vec2 q=base+d*(float(i)/23.-.5)*L;vec3 c=p<.5?A(q):B(q);s+=c;mx=max(mx,c);}s/=24.;return mix(s,mx,.4*bell)*(1.+.2*bell);}
+ if(uT==33){float n=ns(u*ar*3.+vec2(uRnd*9.,p*2.))*.6+ns(u*ar*9.-p*3.)*.4;float x=(uDir.x+uDir.y>0.?u.x:1.-u.x)*.6+u.y*.4;float w=n*.5+x*.7-(p*1.7-.35);float g=exp(-w*w*10.)*bell;vec3 c=mix(A(u),B(u),smoothstep(.4,.6,p));vec3 f=mix(vec3(1.,.32,.04),vec3(1.,.92,.7),smoothstep(.3,.9,g));return 1.-(1.-c)*(1.-f*min(1.,g*1.9))+vec3(1.,.45,.15)*bell*.12;}
+ if(uT==34){float j=(h1(vec2(floor(p*14.),uRnd))-.5)*bell*.07;vec2 d=vec2(bell*.03+j,j*.4);vec2 q=(u-.5)/(1.+bell*.08)+.5;return p<.5?vec3(A(q+d).r,A(q).g,A(q-d).b):vec3(B(q+d).r,B(q).g,B(q-d).b);}
+ if(uT==35){vec2 g=u*ar*220.;vec2 off=(vec2(h1(floor(g)),h1(floor(g)+7.))-.5)*.01*bell;off+=(vec2(ns(u*ar*18.+uRnd*9.),ns(u*ar*18.+4.))-.5)*.05*bell;vec2 q=u+off;return mix(A(q),B(q),smoothstep(.3,.7,p))*(1.+.08*bell);}
+ if(uT==36){vec3 a=A((u-.5)/(1.+p*.06)+.5),b=B((u-.5)/(1.06-p*.06)+.5);vec3 sc=1.-(1.-a)*(1.-b);return mix(mix(a,sc,smoothstep(0.,.5,p)),b,smoothstep(.5,1.,p));}
+ if(uT==37){float t=floor(p*20.);vec2 j=(vec2(h1(vec2(t,uRnd)),h1(vec2(t,uRnd+1.)))-.5)*.08*bell;float z=1.+bell*.12;vec2 q=(u-.5)/z+.5+j;return (p<.5?A(q):B(q))*(1.+bell*.1);}
  return B(u);}
 void main(){o=vec4(tr(v),1.);}`;
 export const FP = `#version 300 es
@@ -94,11 +103,15 @@ vec3 look(vec2 u,vec2 w,vec3 c){
  if(uLook==18){float y=abs(u.y-.5);vec3 s=vec3(0.);float k=smoothstep(.14,.42,y)*.014;for(int i=0;i<12;i++){float an=float(i)*2.4;s+=S(w+vec2(cos(an)/uAR,sin(an))*k*sqrt(float(i)/12.));}s/=12.;return mix(vec3(lum(s)),s,1.35);}
  if(uLook==19){float f=.9+.1*h1(vec2(floor(uTime*14.),3.));vec3 q=vec3(l)*vec3(1.07,.97,.8)*f;float x=u.x*uAR;float sc=0.;for(int i=0;i<3;i++){float px=h1(vec2(floor(uTime*(3.+float(i))),float(i)))*uAR;sc+=smoothstep(.0016,0.,abs(x-px))*.35;}float du=smoothstep(.985,1.,ns(u*ar*60.+floor(uTime*12.)*7.));return q+sc*.5-du*.5;}
  if(uLook==20){vec3 s=vec3(0.);for(int i=0;i<16;i++){float an=float(i)*2.4;s+=max(S(w+vec2(cos(an)/uAR,sin(an))*.03*sqrt(float(i)/16.)),c);}s/=16.;return mix(c,1.-(1.-c)*(1.-s*.55),uLA);}
+ if(uLook==21){float w=smoothstep(-.06,.16,(c.r-c.b)+(l-.45)*.35);vec3 t=mix(vec3(.12,.62,.72),vec3(1.18,.72,.42),w)*(l*1.08+.02);vec3 q=mix(c,t,uLA*.62);return (q-.5)*(1.+.12*uLA)+.5;}
+ if(uLook==22){vec3 h=vec3(0.);for(int i=0;i<8;i++){float an=float(i)*.7854;h+=max(S(w+vec2(cos(an)/uAR,sin(an))*.012)-.62,0.);}h/=8.;return c+vec3(1.,.38,.16)*lum(h)*2.6*uLA;}
  return c;}
 vec3 part(vec2 u,vec3 c){
  vec2 q=u*vec2(uAR,1.);float t=uTime;
  if(uPart==11){vec2 p=(u-.5)*vec2(uAR,1.);float a=atan(p.y,p.x),r=length(p);float n=h1(vec2(floor(a*46.),floor(t*14.)));float m=step(.62,n)*smoothstep(.26+.2*h1(vec2(floor(a*46.),7.)),.75,r)*(.3+.7*uBeat);return mix(c,vec3(1.),m*uPA);}
  if(uPart==12){float a=atan(u.x-.15,1.25-u.y);float r=ns(vec2(a*9.+t*.12,t*.1))*.6+ns(vec2(a*22.-t*.2,3.))*.4;float m=smoothstep(.42,.85,r)*(1.-smoothstep(.1,1.35,length(u-vec2(.15,1.1))));return 1.-(1.-c)*(1.-vec3(1.,.86,.6)*m*uPA);}
+ if(uPart==13){vec2 fp=vec2(.25+.5*(.5+.5*sin(t*.23)),.28+.1*sin(t*.31));vec2 d=(u-fp)*vec2(uAR,1.);float core=exp(-dot(d,d)*55.);float st=exp(-abs(d.y)*80.)*exp(-abs(d.x)*1.5);vec3 f=vec3(1.,.82,.55)*core*1.1+vec3(.45,.75,1.)*st*.65;vec2 gc=vec2(1.)-fp;for(int i=1;i<4;i++){vec2 gp=mix(fp,gc,float(i)*.32);float r=.03+.025*float(i);float gd=length((u-gp)*vec2(uAR,1.));f+=vec3(.5,.8,1.)*smoothstep(r,r*.6,gd)*.1;}f*=(.8+.4*uBeat)*uPA;return 1.-(1.-c)*(1.-min(f,vec3(1.)));}
+ if(uPart==14){float fr=floor(t*18.);float m=0.;for(int i=0;i<6;i++){float fi=float(i);vec2 pp=vec2(h1(vec2(fr,fi)),h1(vec2(fr,fi+9.)));float r=.002+.004*h1(vec2(fr,fi+4.));m+=smoothstep(r,r*.3,length((u-pp)*vec2(uAR,1.)))*step(.4,h1(vec2(fr,fi+2.)));}float sx=h1(vec2(fr,77.));m+=step(.55,h1(vec2(fr,55.)))*smoothstep(.0016,0.,abs(u.x-sx-sin(u.y*9.+fr)*.004))*.7;vec3 k=step(.5,h1(vec2(fr,33.)))>.5?vec3(.95,.92,.85):vec3(.04);return mix(c,k,clamp(m,0.,1.)*.75*uPA)*(1.-.04*uPA*h1(vec2(fr,5.)));}
  for(int i=0;i<4;i++){
   float f=float(i),k=3.2+f*1.9;vec2 p=q*k;float sp=.55+.2*f;
   if(uPart==1){p.y+=t*sp*.9;p.x+=sin(t*.5+f*2.+p.y*.4)*.35;}
